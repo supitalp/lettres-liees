@@ -365,14 +365,14 @@ const PARAM_SCHEMA=[
   ['tiredN','Essais de suite avant 🥱','n',2,10,1],
   ['Recalage (niveaux 2 à 4)'],
   ['l2Scale','Niv. 2 : écart de taille permis (0.25 = ±25 %)','n',0,0.8,0.05], ['l2Move','Niv. 2 : décalage permis (× hauteur du a)','n',0,2,0.05],
-  ['l34Scale','Niv. 3-4 : taille permise (2 = de ½ à ×2)','n',1.2,4,0.1],
+  ['l34Scale','Niv. 3-4 : taille permise (2 = de ½ à ×2)','n',1.2,4,0.1], ['l34Base','Niv. 3-4 : écart toléré à la ligne rouge (× hauteur du a)','n',0,0.5,0.01],
 ];
 const PARAM_DEFAULTS={ scoreV:2, defV:3, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
   start:true, startR:2.2, pulse:true, diamonds:true, diamondS:1.6, nums:true, badgeR:2, badgeOff:4,
   arrows:true, arrowS:2.4, arrowW:1.0, arrowMax:2, arrowOp:0.7, kidW:2.4,
   diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:true, margin:0.05,
   tol:1.0, sev:1.0, star1:50, star2:75, star3:90, debug:false,
-  winScore:75, winCount:3, startFam:1, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l2Scale:0.25, l2Move:0.4, l34Scale:2 };
+  winScore:75, winCount:3, startFam:1, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l2Scale:0.25, l2Move:0.4, l34Scale:2, l34Base:0.12 };
 let PR={...PARAM_DEFAULTS}; try{ const sp=JSON.parse(localStorage.getItem('liee-jeu-params'))||{};
   // Barème v2 (recalibrage déc. 2026) : on oublie l'ancien exposant et les anciens seuils d'étoiles enregistrés.
   if(sp.scoreV!==2){ delete sp.curve; delete sp.star1; delete sp.star2; delete sp.star3; }
@@ -492,7 +492,7 @@ function levelView(L){
   if(L===1) return {lines:PR.lines, band:PR.band, dots:PR.dots, arrows:PR.arrows, nums:PR.nums, diamonds:PR.diamonds, start:PR.start, firstOnly:false};
   if(L===2) return {lines:true, band:false, dots:false, arrows:false, nums:PR.nums, diamonds:false, start:true, firstOnly:true};
   if(L===3) return {lines:false, baseOnly:true, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:true, firstOnly:true};
-  return {lines:false, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:false, firstOnly:true};
+  return {lines:false, baseOnly:true, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:false, firstOnly:true};
 }
 function drawGhost(M, g){
   const sw=SW();
@@ -686,7 +686,20 @@ function fitScaleMove(strokesKid, ref, L){
   if(K.length<3 || Rr.length<3) return {s:1,tx:0,ty:0};
   const smin= L===2? 1/(1+PR.l2Scale) : 1/PR.l34Scale, smax= L===2? 1+PR.l2Scale : PR.l34Scale;
   const move= L===2? PR.l2Move*xh : Infinity;
-  const solve=pairs=>{
+  // Niveaux 3-4 : la ligne rouge est affichée, la lettre doit être posée dessus.
+  // On ne cherche que la taille (agrandissement depuis la ligne de base) et le décalage horizontal : la hauteur n'est pas recalée.
+  // Petite marge (PR.l34Base × hauteur du a) : un tracé à peine au-dessus ou au-dessous de la ligne n'est pas pénalisé.
+  const solveBase=pairs=>{
+    let kx=0,ky=0,rx=0,ry=0; for(const [k,r] of pairs){ kx+=k[0]; ky+=k[1]; rx+=r[0]; ry+=r[1]; } const n=pairs.length; kx/=n; ky/=n; rx/=n; ry/=n;
+    const slack=(PR.l34Base||0)*xh; let ty=0, sc=1;
+    for(let it=0; it<3; it++){
+      let num=0, den=0; for(const [k,r] of pairs){ num+=(k[0]-kx)*(r[0]-rx)+k[1]*(r[1]-ty); den+=(k[0]-kx)**2+k[1]**2; }
+      sc= den>1e-6? num/den : 1; sc=Math.max(smin, Math.min(smax, sc));
+      ty=Math.max(-slack, Math.min(slack, ry-sc*ky));
+    }
+    return {s:sc, tx:rx-sc*kx, ty};
+  };
+  const solve= L>=3? solveBase : pairs=>{
     let kx=0,ky=0,rx=0,ry=0; for(const [k,r] of pairs){ kx+=k[0]; ky+=k[1]; rx+=r[0]; ry+=r[1]; } const n=pairs.length; kx/=n; ky/=n; rx/=n; ry/=n;
     let num=0, den=0; for(const [k,r] of pairs){ num+=(k[0]-kx)*(r[0]-rx)+(k[1]-ky)*(r[1]-ry); den+=(k[0]-kx)**2+(k[1]-ky)**2; }
     let sc= den>1e-6? num/den : 1; sc=Math.max(smin, Math.min(smax, sc));
