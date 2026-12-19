@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fef6e4">
+<title>Les lettres liées</title>
+<meta name="claude:search" content="Jeu pour enfant : tracer au doigt des lettres en écriture liée (cursive romande) sur un modèle en pointillés, avec point de départ numéroté, flèches et démonstration animée. Le tracé est noté sur 100 avec des étoiles et des pièces. Style cahier d'écriture coloré, pour téléphone.">
+<style>
+  :root{ color-scheme:light; --bg:#fef6e4; --ink:#172c66; --card:#fff; --accent:#f582ae; --ok:#22c55e; --mid:#f59e0b; --bad:#ef4444; --blue:#3b82f6; }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  button,input,textarea{color:var(--ink);font-family:inherit}
+  input[type=range]{color:initial}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    overscroll-behavior:none; touch-action:manipulation; user-select:none; -webkit-user-select:none}
+  #app{display:flex;flex-direction:column;height:100%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .top{display:flex;align-items:center;gap:8px;padding:10px 12px}
+  .letters{display:flex;gap:9px;flex:1;overflow-x:auto;padding:11px 8px 12px;margin:-9px 0 -12px;scrollbar-width:none;scroll-behavior:smooth}
+  .letters::-webkit-scrollbar{display:none}
+  .lt{min-width:44px;height:54px;border-radius:14px;border:3px solid #e8dfcf;background:#fff;font-size:26px;font-weight:700;color:var(--ink);display:flex;align-items:center;justify-content:center;position:relative}
+  .lt.sel{border-color:var(--accent);background:#ffe4ef}
+  .lt .st{position:absolute;bottom:-9px;font-size:11px;letter-spacing:-2px}
+  .coins{font-size:18px;font-weight:800;background:#fff;border-radius:14px;padding:7px 9px;border:3px solid #e8dfcf;white-space:nowrap}
+  .stage{flex:1;min-height:0;position:relative;margin:0 10px;background:#fff;border-radius:22px;box-shadow:0 4px 0 #e8dfcf;overflow:hidden}
+  svg#board{width:100%;height:100%;display:block;touch-action:none}
+  .bottom{display:flex;gap:10px;padding:12px;justify-content:center}
+  .big{border:none;border-radius:20px;font-size:22px;font-weight:800;padding:16px 18px;min-width:96px;box-shadow:0 5px 0 rgba(0,0,0,.15);color:#fff;display:flex;align-items:center;gap:8px;justify-content:center}
+  .big:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.15)}
+  .b-demo{background:#8bd3dd;color:var(--ink)} .b-clear{background:#f3d2c1;color:var(--ink)} .b-ok{background:var(--ok);flex:1;max-width:260px}
+  .big:disabled{opacity:.45}
+  /* résultat */
+  /* résultat : carte compacte sous la lettre (ne cache plus le diagnostic) */
+  #result{display:none;margin:8px 10px 0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fff;border-radius:20px;box-shadow:0 4px 0 #e8dfcf;animation:up .3s ease-out}
+  #app.res #result{display:block} #app.res .bottom{display:none}
+  @keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+  .rhead{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+  .stars{font-size:30px;letter-spacing:2px;white-space:nowrap}
+  .stars span{display:inline-block;opacity:.15;transform:scale(.6);transition:all .35s cubic-bezier(.3,1.8,.5,1)}
+  .stars span.on{opacity:1;transform:scale(1)}
+  .score{font-size:30px;font-weight:900;white-space:nowrap}
+  .msg{font-size:16px;font-weight:700;text-align:center;margin:2px 0 6px}
+  .crit{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:13px;margin:0 auto 8px;max-width:460px}
+  .crit>div{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:0 6px}
+  .crit small{grid-column:2;font-size:12px;line-height:1.1}
+  .bar{grid-column:2;height:8px;background:#eee;border-radius:4px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;border-radius:4px;transition:width .8s ease-out}
+  #result .row{display:flex;gap:10px;justify-content:center}
+  #result .big{font-size:18px;padding:10px 14px}
+  /* panneau de réglages visuels (provisoire) */
+  #tune{position:fixed;right:0;top:0;bottom:0;width:min(330px,100vw);background:rgba(255,255,255,.96);box-shadow:-4px 0 18px rgba(0,0,0,.15);z-index:25;display:none;flex-direction:column;font-size:13px;user-select:text;-webkit-user-select:text}
+  #tune.show{display:flex}
+  @media (max-aspect-ratio:3/4){ #tune{top:auto;height:46vh;width:100%;border-radius:16px 16px 0 0} }
+  #tune .th{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid #eee;flex-wrap:wrap}
+  #tune .th b{flex:1}
+  #tune button{font-size:13px;padding:6px 9px;border-radius:9px;border:1px solid #ddd;background:#fff}
+  #tune .tb{overflow:auto;padding:4px 10px 16px;flex:1}
+  #tune h4{margin:10px 0 2px;font-size:12px;text-transform:uppercase;color:#7c6f9c;letter-spacing:.5px}
+  #tune label{display:grid;grid-template-columns:1fr 110px 34px;align-items:center;gap:6px;margin:3px 0}
+  #tune label.ck{grid-template-columns:18px 1fr}
+  #tune input[type=range]{width:110px}
+  #tune output{font:11px ui-monospace,Menlo,monospace;text-align:right}
+  #tune textarea{width:100%;height:120px;font:11px ui-monospace,Menlo,monospace;margin-top:6px}
+  .debug{font:12px/1.4 ui-monospace,Menlo,monospace;text-align:left;background:#f6f6f6;border-radius:10px;padding:8px;margin-top:10px;display:none;white-space:pre-wrap}
+  .debug.show{display:block}
+  .coin-fly{position:fixed;font-size:28px;z-index:20;pointer-events:none;transition:all .8s cubic-bezier(.5,-0.3,.7,1)}
+  .confetti{position:fixed;width:10px;height:14px;z-index:15;pointer-events:none;border-radius:2px}
+  .gear{border:none;background:none;font-size:20px;padding:0;opacity:.75;flex:0 0 auto;width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:#7c6f9c}
+  .gear svg{width:26px;height:26px;display:block}
+  .hold{position:relative;touch-action:none;-webkit-touch-callout:none;border-radius:50%}
+  .hold::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#7c3aed calc(var(--p,0)*360deg), transparent 0);-webkit-mask:radial-gradient(circle, transparent 15px, #000 16px);mask:radial-gradient(circle, transparent 15px, #000 16px);pointer-events:none}
+  .top>*:not(.letters){flex-shrink:0}
+  .letters{min-width:0}
+  .lt{padding:9px 5px 0} .lt svg{display:block;pointer-events:none}
+  .lt .pp{top:4px} .lt.lock svg{color:#b9ae9c}
+  .lic{display:block;color:var(--ink)}
+  #parent{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:30}
+  #parent.show{display:flex}
+  #parent .box{background:#fff;border-radius:18px;padding:18px;width:min(92vw,420px);font-size:15px}
+  #parent label{display:flex;gap:8px;align-items:center;margin:8px 0}
+  #parent button{font-size:15px;padding:8px 12px;border-radius:10px;border:1px solid #ddd;background:#fff}
+  /* ===== RECORDS PAR LETTRE ===== */
+  #recBadge{position:absolute;left:10px;top:10px;z-index:5;background:#fff8dc;border:3px solid #fcd34d;border-radius:16px;padding:4px 10px 4px 8px;font-weight:800;font-size:16px;display:flex;align-items:center;gap:6px;box-shadow:0 3px 0 #f5d77a;pointer-events:none}
+  #recBadge .rn{font-weight:700;font-size:14px;color:#7c5c00}
+  #recBadge.none{background:#f7f3ec;border-color:#e8dfcf;box-shadow:0 3px 0 #e8dfcf;color:#9a8f80;font-weight:700;font-size:14px}
+  #recBadge.pop{animation:recpop 1s cubic-bezier(.3,1.8,.5,1)}
+  @keyframes recpop{0%{transform:scale(.3) rotate(-15deg)}50%{transform:scale(1.5) rotate(6deg);background:#fde047}100%{transform:none}}
+  #fw{position:fixed;inset:0;z-index:40;pointer-events:none}
+  #recModal{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(23,44,102,.35)}
+  #recModal.show{display:flex}
+  #recModal .box{background:#fff;border-radius:26px;padding:18px 16px 16px;width:min(92vw,440px);text-align:center;box-shadow:0 8px 0 #fcd34d;animation:recin .6s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes recin{from{transform:scale(.4) translateY(60px);opacity:0}to{transform:none;opacity:1}}
+  #recModal .trophy{font-size:58px;line-height:1;display:inline-block;animation:trophy 1.2s ease-in-out infinite alternate}
+  @keyframes trophy{from{transform:rotate(-10deg) scale(1)}to{transform:rotate(10deg) scale(1.12)}}
+  #recModal h2{margin:6px 0 2px;font-size:24px} #recModal .sub{font-size:16px;margin-bottom:10px;color:#5b5f8a}
+  #recModal .who{font-weight:800;margin:6px 0}
+  .names{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .names button{font-size:20px;font-weight:800;padding:10px 16px;border-radius:16px;border:3px solid #e8dfcf;background:#fff;color:var(--ink);box-shadow:0 4px 0 #e8dfcf}
+  .names button:active{transform:translateY(3px);box-shadow:0 1px 0 #e8dfcf}
+  .names button.last{border-color:var(--accent);background:#ffe4ef}
+  .newname{display:flex;gap:8px;margin-top:12px;justify-content:center}
+  .newname input{font-size:18px;padding:9px 12px;border-radius:14px;border:3px solid #e8dfcf;width:60%;user-select:text;-webkit-user-select:text}
+  .newname button{font-size:18px;font-weight:800;padding:9px 14px;border-radius:14px;border:none;background:var(--ok);color:#fff}
+  #recConfirm{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+  #recConfirm.show{display:flex}
+  #recConfirm .box{background:#fff;border-radius:18px;padding:18px;width:min(90vw,380px);font-size:15px;text-align:center}
+  #recConfirm .row{display:flex;gap:10px;justify-content:center;margin-top:14px}
+  #recConfirm button{font-size:15px;padding:10px 14px;border-radius:12px;border:1px solid #ddd;background:#fff}
+  /* ===== PROGRESSION : niveaux, déblocage, bonus, carte ===== */
+  .lt.lock{opacity:.38;background:#f1ece3}
+  .lt .lk{position:absolute;font-size:11px;bottom:-5px;right:-5px}
+  .lt .bn{position:absolute;top:-9px;right:-8px;font-size:15px;animation:tw 1.4s ease-in-out infinite alternate}
+  @keyframes tw{from{transform:scale(.8) rotate(-12deg)}to{transform:scale(1.2) rotate(12deg)}}
+  .lt .ti{position:absolute;top:-9px;left:-7px;font-size:14px}
+  .lt .nw{position:absolute;top:-8px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:800;background:var(--accent);color:#fff;border-radius:6px;padding:0 3px;white-space:nowrap}
+  .pp{position:absolute;top:3px;left:50%;transform:translateX(-50%);display:flex;gap:2px}
+  .pp i{width:5px;height:5px;border-radius:50%;background:#e8dfcf}
+  .pp i.on{background:#7c3aed}
+  .levels{display:flex;align-items:center;gap:6px;padding:0 12px 8px}
+  .lv{height:40px;min-width:46px;border-radius:12px;border:3px solid #e8dfcf;background:#fff;font-size:20px;position:relative;padding:0}
+  .lv.sel{border-color:#7c3aed;background:#efe7ff}
+  .lv.lock{opacity:.35}
+  .lv .lk{position:absolute;right:-5px;bottom:-6px;font-size:11px}
+  .prog{margin-left:auto;display:flex;gap:5px;align-items:center;font-size:13px;font-weight:800;color:#7c6f9c;white-space:nowrap}
+  .prog i{width:15px;height:15px;border-radius:50%;border:3px solid #c4b5fd;display:inline-block}
+  .prog i.on{background:#7c3aed;border-color:#7c3aed}
+  .mapb{opacity:1!important;font-size:24px!important}
+  .mult{display:flex;gap:4px;align-items:center}
+  .chip{font-size:15px;font-weight:900;border-radius:12px;padding:3px 7px;white-space:nowrap;display:inline-block;background:#fde047;color:#7c5c00;animation:chip .5s cubic-bezier(.3,1.8,.5,1)}
+  .chip.lvx{background:#ede9fe;color:#5b21b6} .chip.tir{background:#e5e7eb;color:#4b5563}
+  @keyframes chip{from{transform:scale(0) rotate(-25deg)}to{transform:none}}
+  .score.boost{color:#d97706}
+  .score.bump{animation:bump .35s}
+  @keyframes bump{50%{transform:scale(1.3)}}
+  .base{font-size:12px;color:#9a8f80;text-align:center;min-height:14px}
+  .rprog{display:flex;justify-content:center;align-items:center;gap:6px;font-size:14px;font-weight:700;margin:0 0 8px;color:#5b21b6}
+  .rprog i{width:16px;height:16px;border-radius:50%;border:3px solid #c4b5fd;display:inline-block}
+  .rprog i.on{background:#7c3aed;border-color:#7c3aed}
+  .rprog i.new{animation:chip .6s cubic-bezier(.3,1.8,.5,1)}
+  /* état de la lettre sur le canevas : ✨ bonus / 🥱 fatiguée */
+  #status{position:absolute;right:10px;top:10px;z-index:5;display:flex;flex-direction:column;align-items:flex-end;gap:6px;pointer-events:none}
+  .stb{border-radius:16px;padding:4px 10px;font-weight:800;font-size:16px;display:flex;align-items:center;gap:6px;border:3px solid}
+  .stb .e{font-size:22px;line-height:1}
+  .stb.bonus{background:#fef9c3;border-color:#fcd34d;color:#7c5c00;box-shadow:0 3px 0 #f5d77a}
+  .stb.bonus .e{animation:tw 1.2s ease-in-out infinite alternate}
+  .stb.tired{background:#eef0f3;border-color:#cbd5e1;color:#475569;box-shadow:0 3px 0 #cbd5e1}
+  .stb.tired .e{animation:yawn 2.4s ease-in-out infinite}
+  @keyframes yawn{0%,60%,100%{transform:none}70%{transform:scale(1.25) rotate(-8deg)}85%{transform:scale(1.25) rotate(6deg)}}
+  .stb.pop{animation:recpop .9s cubic-bezier(.3,1.8,.5,1)}
+  .stage.tired #board{filter:saturate(.35)}
+  /* annonce « lettre fatiguée » */
+  #tiredFx{position:fixed;inset:0;z-index:43;display:none;align-items:center;justify-content:center;background:rgba(71,85,105,.35)}
+  #tiredFx.show{display:flex}
+  #tiredFx .box{background:#fff;border-radius:26px;padding:16px 18px;width:min(88vw,380px);text-align:center;box-shadow:0 8px 0 #cbd5e1;animation:recin .5s cubic-bezier(.3,1.6,.5,1)}
+  #tiredFx .face{font-size:84px;line-height:1;display:inline-block;animation:yawnbig 1.6s ease-in-out infinite}
+  @keyframes yawnbig{0%,100%{transform:rotate(0) scale(1)}40%{transform:rotate(-12deg) scale(1.15) translateY(6px)}60%{transform:rotate(-12deg) scale(1.15) translateY(6px)}}
+  #tiredFx .lt2{display:inline-block;color:#94a3b8;transform-origin:50% 100%;animation:droop 1.2s ease-out forwards;vertical-align:bottom;margin-left:6px}
+  @keyframes droop{0%{transform:none}60%{transform:rotate(16deg) translateY(4px)}100%{transform:rotate(12deg) translateY(4px)}}
+  #tiredFx .z{position:absolute;font-weight:900;color:#64748b;animation:zz 2s ease-out infinite;opacity:0}
+  @keyframes zz{0%{opacity:0;transform:translate(0,0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(26px,-60px) scale(1.4)}}
+  #tiredFx h2{margin:6px 0 2px;font-size:23px} #tiredFx .sub{font-size:16px;color:#5b5f8a;margin-bottom:12px}
+  #tiredFx .big{font-size:18px;padding:12px 16px;margin:0 auto}
+  .lt.droop{animation:droopb 1s ease-in-out 2}
+  @keyframes droopb{50%{transform:rotate(-10deg) translateY(4px)}}
+  #toast{position:fixed;left:50%;top:74px;transform:translateX(-50%);background:#172c66;color:#fff;padding:10px 14px;border-radius:14px;font-weight:700;font-size:15px;z-index:60;opacity:0;transition:opacity .25s;pointer-events:none;width:max-content;max-width:90vw;text-align:center}
+  #toast.show{opacity:1}
+  #unlock{position:fixed;inset:0;z-index:44;display:none;align-items:center;justify-content:center;background:rgba(23,44,102,.35)}
+  #unlock.show{display:flex}
+  #unlock .box{background:#fff;border-radius:26px;padding:18px 16px 16px;width:min(92vw,420px);text-align:center;box-shadow:0 8px 0 #c4b5fd;animation:recin .6s cubic-bezier(.3,1.6,.5,1)}
+  #unlock .big1{font-size:76px;font-weight:900;line-height:1.1;color:#7c3aed;display:inline-block;animation:trophy 1.2s ease-in-out infinite alternate}
+  #unlock h2{margin:4px 0 2px;font-size:24px} #unlock .sub{font-size:16px;color:#5b5f8a;margin-bottom:14px}
+  #unlock .row{display:flex;gap:10px;justify-content:center}
+  #unlock .big{font-size:18px;padding:12px 14px}
+  #allConfirm{position:fixed;inset:0;z-index:46;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+  #allConfirm.show{display:flex}
+  #allConfirm .box{background:#fff;border-radius:18px;padding:18px;width:min(90vw,380px);font-size:15px;text-align:center}
+  #allConfirm .row{display:flex;gap:10px;justify-content:center;margin-top:14px}
+  #allConfirm button{font-size:15px;padding:10px 14px;border-radius:12px;border:1px solid #ddd;background:#fff}
+  #allConfirm .danger{background:#ef4444;color:#fff;border-color:#ef4444;font-weight:700}
+  #map{position:fixed;inset:0;z-index:28;background:var(--bg);display:none;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  #map.show{display:flex}
+  #map .mh{display:flex;align-items:center;gap:8px;padding:12px 12px 6px}
+  #map .mh b{font-size:24px;flex:1}
+  #map .mh button{font-size:20px;font-weight:800;border:none;border-radius:14px;padding:8px 14px;background:#f3d2c1;color:var(--ink)}
+  #map .tabs{display:flex;gap:6px;padding:4px 12px 8px;overflow-x:auto}
+  #map .tabs button{font-size:16px;padding:6px 10px;border-radius:12px;border:3px solid #e8dfcf;background:#fff;font-weight:800;white-space:nowrap;color:var(--ink)}
+  #map .tabs button.sel{border-color:#7c3aed;background:#efe7ff}
+  #map .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:12px 10px;padding:10px 12px 12px;align-content:start}
+  .tile{position:relative;border-radius:18px;border:3px solid #e8dfcf;background:#fff;height:108px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.08);padding:4px 2px}
+  .tile .L{line-height:0;margin-top:14px} .tile.tl .lic{color:#b9ae9c}
+  .tile .r{font-size:13px;font-weight:800;margin-top:2px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .tile .r.n{font-size:11px;font-weight:700;margin-top:0}
+  .tile .s{font-size:10px;letter-spacing:-1px;height:12px}
+  .tile .pp{top:5px}
+  .tile .bn{position:absolute;top:-10px;right:-8px;font-size:20px;animation:tw 1.4s ease-in-out infinite alternate}
+  .tile .ti{position:absolute;top:-10px;left:-8px;font-size:18px}
+  .tile .nw{position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:800;background:var(--accent);color:#fff;border-radius:6px;padding:0 4px;white-space:nowrap}
+  .tile.cur{outline:4px solid var(--accent);outline-offset:2px}
+  .tile.t0{background:#dcfce7;border-color:#22c55e}
+  .tile.t1{background:#ecfccb;border-color:#84cc16}
+  .tile.t2{background:#fef3c7;border-color:#f59e0b}
+  .tile.t3{background:#fee2e2;border-color:#ef4444}
+  .tile.tl{background:#f1ece3;opacity:.45}
+  #map .legend{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;padding:8px 12px 12px;font-size:13px;font-weight:700}
+  #map .legend span{display:flex;align-items:center;gap:4px}
+  #map .legend i{width:14px;height:14px;border-radius:4px;border:2px solid;display:inline-block}
+  #recConfirm .danger{background:#ef4444;color:#fff;border-color:#ef4444;font-weight:700}
+  .linkbtn{background:none!important;border:none!important;color:#9a8f80;font-size:12px!important;text-decoration:underline;padding:4px!important}
+  #fxBtn{position:absolute;left:10px;bottom:10px;z-index:6;width:52px;height:52px;border-radius:16px;border:3px dashed #c4b5fd;background:#faf5ff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1;box-shadow:0 3px 0 #e9d5ff}
+  #fxBtn span{font-size:24px}
+  #fxBtn small{font:700 9px ui-monospace,Menlo,monospace;color:#7c3aed;margin-top:2px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top">
+    <div class="letters" id="letters"></div>
+    <button class="gear mapb" id="mapBtn" title="Carte des lettres" aria-label="Carte des lettres">🗺️</button>
+    <div class="coins" id="coins">🪙 0</div>
+    <button class="gear" id="tuneBtn" title="Réglages visuels" aria-label="Réglages visuels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="10.5" r="1.3" fill="#f582ae" stroke="none"/><circle cx="10.5" cy="7" r="1.3" fill="#3b82f6" stroke="none"/><circle cx="15" cy="7.5" r="1.3" fill="#22c55e" stroke="none"/></svg></button>
+    <button class="gear" id="gearBtn" title="Réglages (parents)" aria-label="Réglages parents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="levels" id="levels"></div>
+  <div class="stage" id="stage"><div id="recBadge"></div><div id="status"></div><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <div id="result">
+    <div class="rhead"><div class="stars" id="stars"><span>⭐</span><span>⭐</span><span>⭐</span></div><div class="score" id="score">0</div><div class="mult" id="mult"></div></div>
+    <div class="base" id="base"></div>
+    <div class="msg" id="msg"></div>
+    <div class="crit" id="crit"></div>
+    <div class="rprog" id="rprog"></div>
+    <div class="row">
+      <button class="big b-clear" id="againBtn">🔁 Encore</button>
+      <button class="big b-ok" id="nextBtn">➡️ Suivante</button>
+    </div>
+    <div class="debug" id="debug"></div>
+  </div>
+  <div class="bottom">
+    <button class="big b-demo" id="demoBtn">👀</button>
+    <button class="big b-clear" id="clearBtn">🧽</button>
+    <button class="big b-ok" id="okBtn">✅ Valider</button>
+  </div>
+</div>
+
+<div id="tune">
+  <div class="th"><b>🎨 Réglages visuels</b>
+    <button id="tuneCopy">📋 Copier les paramètres</button>
+    <button id="tuneReset">↺ Défauts</button>
+    <button id="tuneClose">✕</button></div>
+  <div class="tb" id="tuneBody"></div>
+</div>
+
+<div id="parent"><div class="box">
+  <b>Réglages parents</b>
+  <div style="margin:8px 0">Les options d'affichage et de score sont dans 🎨 (en haut).</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+    <label style="margin:0" class="btn"><button onclick="document.getElementById('importFile').click()">📥 Charger des lettres (.json)</button></label>
+    <button id="resetCoins">Remettre les pièces à 0</button>
+    <button id="closeParent">Fermer</button>
+  </div>
+  <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><button class="linkbtn" id="resetAllBtn">🔄 Tout remettre à 0…</button><button class="linkbtn" id="resetRecBtn">Effacer tous les records…</button></div>
+  <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+  <div id="importMsg" style="margin-top:8px;font-size:14px"></div>
+</div></div>
+
+<canvas id="fw"></canvas>
+<div id="recModal"><div class="box">
+  <div class="trophy">🏆</div>
+  <h2>Record battu, félicitations !</h2>
+  <div class="sub" id="recSub"></div>
+  <div class="who">Qui a écrit cette lettre ?</div>
+  <div class="names" id="recNames"></div>
+  <div class="newname"><input id="recNew" maxlength="16" placeholder="Nouveau prénom" autocomplete="off"><button id="recNewOk">OK</button></div>
+</div></div>
+<div id="recConfirm"><div class="box">
+  <div style="font-size:34px">⚠️</div>
+  <b>Effacer tous les records ?</b>
+  <div style="margin-top:6px">Les records de toutes les lettres seront remis à 0. Les prénoms sont gardés. On ne peut pas revenir en arrière.</div>
+  <div class="row"><button id="recNo">Non, garder</button><button class="danger" id="recYes">Oui, tout effacer</button></div>
+</div></div>
+<div id="unlock"><div class="box">
+  <div class="big1" id="ulBig"></div>
+  <h2 id="ulTitle"></h2>
+  <div class="sub" id="ulSub"></div>
+  <div class="row"><button class="big b-clear" id="ulLater">Plus tard</button><button class="big b-ok" id="ulGo"></button></div>
+</div></div>
+<div id="allConfirm"><div class="box">
+  <div style="font-size:34px">🔄</div>
+  <b>Tout remettre à 0 ?</b>
+  <div style="margin-top:6px">Lettres débloquées, niveaux, pièces, étoiles et records : tout repart de zéro, comme au premier jour. Les prénoms, les réglages et les lettres chargées sont gardés.</div>
+  <div class="row"><button id="allNo">Non</button><button class="danger" id="allYes">Oui, tout remettre à 0</button></div>
+</div></div>
+<div id="map">
+  <div class="mh"><b>🗺️ Toutes les lettres</b><button id="mapClose">✕</button></div>
+  <div class="tabs" id="mapTabs"></div>
+  <div class="grid" id="mapGrid"></div>
+  <div class="legend">
+    <span><i style="background:#dcfce7;border-color:#22c55e"></i>pas de record</span>
+    <span><i style="background:#ecfccb;border-color:#84cc16"></i>moins de 75</span>
+    <span><i style="background:#fef3c7;border-color:#f59e0b"></i>75 à 89</span>
+    <span><i style="background:#fee2e2;border-color:#ef4444"></i>90 et plus</span>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="tiredFx"><div class="box">
+  <div style="position:relative;display:inline-block"><span class="face">🥱</span><span class="lt2" id="tfLetter"></span>
+    <span class="z" style="right:-6px;top:0">z</span><span class="z" style="right:-14px;top:-10px;animation-delay:.6s;font-size:20px">z</span><span class="z" style="right:-22px;top:-22px;animation-delay:1.2s;font-size:26px">Z</span></div>
+  <h2 id="tfTitle"></h2>
+  <div class="sub">Elle a besoin de se reposer : elle rapporte <b>moitié moins</b> de points. Essaie une lettre ✨ !</div>
+  <button class="big b-ok" id="tfOk">D'accord</button>
+</div></div>
+<script>
+"use strict";
+// ======================= Données des lettres (export de l'annotateur) =======================
+const DEFAULT_DATA = /*DATA*/;
+const SVGNS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const board=$('board');
+let DATA = loadLetters();
+let cur = Object.keys(DATA.glyphs)[0];
+let kid = [];            // tracé de l'enfant : liste de traits (liste de points)
+let drawingStroke=null;
+let demoHandle=null;
+let save={coins:0,best:{}}; try{ const s0=JSON.parse(localStorage.getItem('liee-jeu-v1')); if(s0&&typeof s0.coins==='number') save=s0; }catch(e){}
+function persist(){ try{ localStorage.setItem('liee-jeu-v1', JSON.stringify(save)); }catch(e){} }
+// Lettres importées sur l'appareil : gardées seulement si elles sont plus récentes que celles embarquées.
+function loadLetters(){ try{ const d=JSON.parse(localStorage.getItem('liee-jeu-letters')); if(d&&d.glyphs&&(d.updated||'')>(DEFAULT_DATA.updated||'')) return d; }catch(e){} return DEFAULT_DATA; }
+
+// ======================= Paramètres (réglables dans le panneau 🎨) =======================
+// Tailles en « sw » = 1/90 d'em (≈ 11 unités de police) ; bande en multiple de la tolérance.
+const PARAM_SCHEMA=[
+  ['Lignes du cahier'],
+  ['lines','Lignes d\'écriture','b'], ['lineW','Épaisseur des lignes','n',0.2,2,0.1],
+  ['Modèle'],
+  ['band','Bande pâle (zone « sur la ligne »)','b'], ['bandK','Largeur de la bande (× tolérance)','n',0.3,2,0.05],
+  ['bandColor','Couleur de la bande','c'],
+  ['dots','Pointillés','b'], ['dotW','Taille des points','n',0.5,4,0.1], ['dotGap','Écart des points','n',1,8,0.1],
+  ['dotColor','Couleur des points','c'],
+  ['Repères'],
+  ['start','Point vert de départ','b'], ['startR','Taille du point de départ','n',0.8,5,0.1], ['pulse','Point de départ qui pulse','b'],
+  ['diamonds','Losanges des étapes suivantes','b'], ['diamondS','Taille des losanges','n',0.6,4,0.1],
+  ['nums','Pastilles numérotées','b'], ['badgeR','Taille des pastilles','n',2,7,0.1], ['badgeOff','Distance pastille ↔ trait','n',3,14,0.25],
+  ['arrows','Flèches de direction','b'], ['arrowS','Taille des flèches','n',1,6,0.1], ['arrowW','Épaisseur des flèches','n',0.4,3,0.1],
+  ['arrowMax','Nombre max de flèches par étape','n',1,5,1], ['arrowOp','Opacité des flèches','n',0.2,1,0.05],
+  ['Tracé de l\'enfant'],
+  ['kidW','Épaisseur du tracé','n',1,6,0.1],
+  ['Diagnostic après « Valider »'],
+  ['diagInk','Tracé coloré vert/orange/rouge','b'], ['diagMissed','Points rouges = parties oubliées','b'], ['missedR','Taille des points oubliés','n',0.5,4,0.1],
+  ['diagHideHelp','Cacher les repères pendant le diagnostic','b'],
+  ['Cadre'],
+  ['margin','Marge autour de la lettre (em)','n',0,0.3,0.01],
+  ['Score'],
+  ['tol','Tolérance (largeur « sur la ligne »)','n',0.5,1.6,0.05],
+  ['sev','Sévérité (1 = normal, plus haut = plus dur)','n',0.6,1.6,0.05],
+  ['star1','Seuil ⭐','n',20,80,1], ['star2','Seuil ⭐⭐','n',40,95,1], ['star3','Seuil ⭐⭐⭐','n',60,99,1],
+  ['debug','Afficher le détail du score','b'],
+  ['Progression'],
+  ['winScore','Points pour une « réussite »','n',40,99,1], ['winCount','Réussites pour débloquer','n',1,10,1],
+  ['startOpen','Lettres ouvertes au départ','n',1,20,1], ['allOpen','Tout débloquer (pour tester)','b'],
+  ['bonusN','Nombre de lettres ✨','n',0,5,1], ['bonusX','Multiplicateur ✨','n',1,5,0.5],
+  ['tiredN','Essais de suite avant 🥱','n',2,10,1],
+  ['Recalage (niveaux 2 à 4)'],
+  ['l2Scale','Niv. 2 : écart de taille permis (0.25 = ±25 %)','n',0,0.8,0.05], ['l2Move','Niv. 2 : décalage permis (× hauteur du a)','n',0,2,0.05],
+  ['l34Scale','Niv. 3-4 : taille permise (2 = de ½ à ×2)','n',1.2,4,0.1],
+];
+const PARAM_DEFAULTS={ scoreV:2, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
+  start:true, startR:2.2, pulse:true, diamonds:true, diamondS:1.6, nums:true, badgeR:3.6, badgeOff:6.5,
+  arrows:true, arrowS:2.4, arrowW:1.0, arrowMax:2, arrowOp:0.7, kidW:2.4,
+  diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:false, margin:0.05,
+  tol:1.0, sev:1.0, star1:50, star2:75, star3:90, debug:false,
+  winScore:75, winCount:3, startOpen:2, allOpen:false, bonusN:2, bonusX:2, tiredN:3, l2Scale:0.25, l2Move:0.4, l34Scale:2 };
+let PR={...PARAM_DEFAULTS}; try{ const sp=JSON.parse(localStorage.getItem('liee-jeu-params'))||{};
+  // Barème v2 (recalibrage déc. 2026) : on oublie l'ancien exposant et les anciens seuils d'étoiles enregistrés.
+  if(sp.scoreV!==2){ delete sp.curve; delete sp.star1; delete sp.star2; delete sp.star3; }
+  Object.assign(PR, sp); delete PR.curve; PR.scoreV=2; }catch(e){}
+function saveParams(){ try{ localStorage.setItem('liee-jeu-params', JSON.stringify(PR)); }catch(e){} }
+
+// ======================= Géométrie =======================
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function bezPt(b,t){ const m=1-t; return [m*m*m*b[0][0]+3*m*m*t*b[1][0]+3*m*t*t*b[2][0]+t*t*t*b[3][0], m*m*m*b[0][1]+3*m*m*t*b[1][1]+3*m*t*t*b[2][1]+t*t*t*b[3][1]]; }
+function resample(pts, step){
+  if(pts.length<2) return pts.map(p=>p.slice());
+  const out=[pts[0].slice()]; let carry=0;
+  for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i], L=dist(a,b); if(L<1e-9) continue; let t=step-carry;
+    while(t<=L){ out.push([a[0]+(b[0]-a[0])*t/L, a[1]+(b[1]-a[1])*t/L]); t+=step; } carry=L-(t-step); }
+  const last=pts[pts.length-1]; if(dist(out[out.length-1],last)>step*0.3) out.push(last.slice()); return out;
+}
+function bezPathD(bz){ let d=`M${bz[0][0][0]},${bz[0][0][1]}`; for(const b of bz) d+=` C${b[1][0]},${b[1][1]} ${b[2][0]},${b[2][1]} ${b[3][0]},${b[3][1]}`; return d; }
+function sampleBez(bz, step){ const dense=[]; for(const b of bz) for(let i=(dense.length?1:0);i<=40;i++) dense.push(bezPt(b,i/40)); return resample(dense, step); }
+
+// Modèle d'une lettre : morceaux -> traits (levées) -> étapes (jonctions anguleuses)
+function model(c){
+  const g=DATA.glyphs[c], P=g.pieces, strokes=[]; let stepN=0;
+  P.forEach((pc,i)=>{
+    const lift = i===0 || pc.lift || pc.dot || (P[i-1]&&P[i-1].dot);
+    if(lift) strokes.push({pieces:[], steps:[]});
+    const S=strokes[strokes.length-1];
+    if(lift || pc.join==='corner'){ stepN++; S.steps.push({n:stepN, pieces:[]}); }
+    S.pieces.push(pc); S.steps[S.steps.length-1].pieces.push(pc);
+  });
+  return {glyph:g, strokes};
+}
+function stepPoints(step, h){ let pts=[]; for(const pc of step.pieces){ const q= pc.dot? [pc.dot] : sampleBez(pc.bez, h); pts = pts.length? pts.concat(q.slice(1)) : q; } return pts; }
+function U(){ return (DATA.font&&DATA.font.unitsPerEm)||1000; }
+function XH(){ return (DATA.font&&DATA.font.xHeight)||U()*0.42; }
+
+// ======================= Rendu =======================
+function el(tag,attrs,parent){ const e=document.createElementNS(SVGNS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(parent) parent.appendChild(e); return e; }
+const SW=()=>U()/90;
+const TAU=()=>XH()*0.11*PR.tol;
+// pastilles numérotées : position calculée une fois (servent aussi au cadrage)
+function badges(M){
+  const u=U(), sw=SW(), out=[];
+  M.strokes.forEach(S=>S.steps.forEach((st,k)=>{
+    const pts=stepPoints(st,u*0.01), p=pts[0], q=pts[Math.min(pts.length-1,6)];
+    let dx=p[0]-q[0], dy=p[1]-q[1]; const L=Math.hypot(dx,dy)||1; dx/=L; dy/=L;
+    const o=PR.badgeOff*sw;
+    out.push({p, k, n:st.n, c:[p[0]+dx*o-dy*o*0.3, p[1]+dy*o+dx*o*0.3]});
+  }));
+  return out;
+}
+function frame(){
+  const u=U(), xh=XH(), sw=SW(), g=DATA.glyphs[cur], adv=g.advance||u*0.5;
+  let x1=0, x2=adv, y1=-xh*2, y2=xh*0.75;
+  const half=Math.max(PR.band? PR.bandK*TAU()/2 : 0, PR.dotW*sw/2, PR.kidW*sw/2);
+  // hauteur commune à toutes les lettres (même échelle d'une lettre à l'autre)
+  for(const c of Object.keys(DATA.glyphs)){
+    const M=model(c);
+    M.strokes.forEach(S=>S.steps.forEach(st=>stepPoints(st,u*0.02).forEach(p=>{ y1=Math.min(y1,p[1]-half); y2=Math.max(y2,p[1]+half); if(c===cur){ x1=Math.min(x1,p[0]-half); x2=Math.max(x2,p[0]+half); } })));
+    if(PR.nums) badges(M).forEach(b=>{ const r=(PR.badgeR+0.6)*sw; y1=Math.min(y1,b.c[1]-r); y2=Math.max(y2,b.c[1]+r); if(c===cur){ x1=Math.min(x1,b.c[0]-r); x2=Math.max(x2,b.c[0]+r); } });
+  }
+  const m=u*PR.margin; x1-=m; x2+=m; y1-=m; y2+=m;
+  const box=board.getBoundingClientRect(), ar=box.width/Math.max(1,box.height);
+  let w=x2-x1, h=y2-y1;
+  if(w/h<ar){ const nw=h*ar; x1-=(nw-w)/2; w=nw; } else { const nh=w/ar; y1-=(nh-h)/2; h=nh; }
+  return [x1, y1, w, h];
+}
+let lastR=null;   // dernier résultat : le diagnostic reste affiché après un nouveau rendu
+function render(){
+  stopDemo();
+  board.innerHTML='';
+  const vb=frame(); board.setAttribute('viewBox', vb.join(' '));
+  const u=U(), sw=SW(), xh=XH();
+  const gl=el('g',{},board);
+  const V=levelView(curLv), T=lastR&&lastR.T;
+  if(V.lines) [ -xh*2, -xh, 0, xh*0.75 ].forEach(y=>el('line',{x1:vb[0],x2:vb[0]+vb[2],y1:y,y2:y,stroke:y===0?'#f87171':'#93c5fd','stroke-width':sw*PR.lineW*(y===0?1.5:1)},gl));
+  const M=model(cur), helpOn=!(lastR && PR.diagHideHelp);
+  const gm=el('g',{id:'model'},board);
+  // niveaux 2 à 4 : après « Valider », le modèle réapparaît en fantôme, recalé sur le tracé de l'enfant
+  if(T) drawGhost(M, el('g',{transform:`scale(${1/T.s}) translate(${-T.tx},${-T.ty})`,opacity:0.8},gm));
+  M.strokes.forEach(S=>S.steps.forEach(st=>st.pieces.forEach(pc=>{
+    if(pc.dot){ if(V.dots) el('circle',{cx:pc.dot[0],cy:pc.dot[1],r:sw*PR.dotW*1.3,fill:'none',stroke:PR.dotColor,'stroke-width':sw*PR.dotW*0.6,'stroke-dasharray':`${sw*1.2} ${sw*1.6}`},gm); return; }
+    const d=bezPathD(pc.bez);
+    if(V.band) el('path',{d,fill:'none',stroke:PR.bandColor,'stroke-width':TAU()*PR.bandK,'stroke-linecap':'round','stroke-linejoin':'round'},gm);
+    if(V.dots) el('path',{d,fill:'none',stroke:PR.dotColor,'stroke-width':sw*PR.dotW,'stroke-linecap':'round','stroke-dasharray':`${sw*0.1} ${sw*PR.dotGap}`},gm);
+  })));
+  if(helpOn && V.arrows) M.strokes.forEach(S=>S.steps.forEach(st=>addArrows(gm, stepPoints(st,u*0.01), sw)));
+  if(helpOn && !T) badges(M).forEach(b=>{
+    const p=b.p, k=b.k, col=k===0?'#22c55e':'#f59e0b';
+    if(k>0 && V.firstOnly) return;
+    if(k===0 && V.start){ const c=el('circle',{cx:p[0],cy:p[1],r:sw*PR.startR,fill:'#22c55e'},gm);
+      if(PR.pulse) el('animate',{attributeName:'r',values:`${sw*PR.startR*0.85};${sw*PR.startR*1.3};${sw*PR.startR*0.85}`,dur:'1.4s',repeatCount:'indefinite'},c); }
+    if(k>0 && V.diamonds){ const a=sw*PR.diamondS; el('rect',{x:p[0]-a,y:p[1]-a,width:2*a,height:2*a,fill:'#f59e0b',transform:`rotate(45 ${p[0]} ${p[1]})`},gm); }
+    if(V.nums){ const r=sw*PR.badgeR;
+      el('circle',{cx:b.c[0],cy:b.c[1],r,fill:'#fff','fill-opacity':0.9,stroke:col,'stroke-width':r*0.2},gm);
+      const t=el('text',{x:b.c[0],y:b.c[1]+r*0.46,'text-anchor':'middle','font-size':r*1.35,'font-weight':'800',fill:'#172c66','font-family':'system-ui,sans-serif'},gm); t.textContent=b.n; }
+  });
+  el('g',{id:'kid'},board);
+  el('g',{id:'fx'},board);
+  if(lastR) drawDiag(lastR); else drawKid();
+  renderLetters();
+  renderLevels();
+  renderRecord();
+  renderStatus();
+}
+function renderStatus(pop){
+  const box=$('status'); if(!box) return; let h='';
+  const b=PROG.bonus.includes(cur), t=isTired(cur);
+  if(b) h+=`<div class="stb bonus${pop==='bonus'?' pop':''}"><span class="e">✨</span>Bonus ×${fmtX(PR.bonusX)}</div>`;
+  if(t) h+=`<div class="stb tired${pop==='tired'?' pop':''}"><span class="e">🥱</span>Fatiguée ×½</div>`;
+  box.innerHTML=h; $('stage').classList.toggle('tired', t && !lastR);
+}
+// Ce que l'enfant voit à chaque niveau
+function levelView(L){
+  if(L===1) return {lines:PR.lines, band:PR.band, dots:PR.dots, arrows:PR.arrows, nums:PR.nums, diamonds:PR.diamonds, start:PR.start, firstOnly:false};
+  if(L===2) return {lines:true, band:false, dots:false, arrows:false, nums:PR.nums, diamonds:false, start:true, firstOnly:true};
+  if(L===3) return {lines:false, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:true, firstOnly:true};
+  return {lines:false, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:false, firstOnly:true};
+}
+function drawGhost(M, g){
+  const sw=SW();
+  M.strokes.forEach(S=>S.steps.forEach(st=>st.pieces.forEach(pc=>{
+    if(pc.dot){ el('circle',{cx:pc.dot[0],cy:pc.dot[1],r:sw*PR.dotW*1.3,fill:'none',stroke:PR.dotColor,'stroke-width':sw*PR.dotW*0.6},g); return; }
+    const d=bezPathD(pc.bez);
+    el('path',{d,fill:'none',stroke:PR.bandColor,'stroke-width':TAU()*PR.bandK,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+    el('path',{d,fill:'none',stroke:PR.dotColor,'stroke-width':sw*PR.dotW,'stroke-linecap':'round','stroke-dasharray':`${sw*0.1} ${sw*PR.dotGap}`},g);
+  })));
+}
+function addArrows(g, pts, sw){
+  const u=U(), L=pts.length; if(L<6) return;
+  const n=Math.max(1,Math.min(PR.arrowMax,Math.round((L*0.01*u)/(u*0.4))));
+  for(let k=1;k<=n;k++){
+    const i=Math.floor(L*k/(n+1)), p=pts[i], q=pts[Math.min(L-1,i+2)];
+    const ang=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI, s=sw*PR.arrowS;
+    el('path',{d:`M${-s},${-s*0.85} L${s*0.7},0 L${-s},${s*0.85}`,fill:'none',stroke:'#7c3aed','stroke-width':sw*PR.arrowW,'stroke-linecap':'round','stroke-linejoin':'round',transform:`translate(${p[0]},${p[1]}) rotate(${ang})`,opacity:PR.arrowOp},g);
+  }
+}
+function drawDiag(R){
+  const T=R.T, tp=p=> T? [T.s*p[0]+T.tx, T.s*p[1]+T.ty] : p;
+  const col=p0=>{ const p=tp(p0); let m=Infinity; for(const q of R.ref){ const d=dist(p,q); if(d<m) m=d; } return m<=R.tau? '#22c55e' : m<=R.tau*2.2? '#f59e0b' : '#ef4444'; };
+  drawKid(PR.diagInk? col : null);
+  const fx=$('fx'), sw=SW(), g= T? el('g',{transform:`scale(${1/T.s}) translate(${-T.tx},${-T.ty})`},fx) : fx;
+  if(PR.diagMissed) R.ref.forEach((p,i)=>{ if(!R.covered[i] && i%3===0) el('circle',{cx:p[0],cy:p[1],r:sw*PR.missedR,fill:'#ef4444',opacity:.8},g); });
+}
+function drawKid(colorFn){
+  const g=$('kid'); if(!g) return; g.innerHTML='';
+  const sw=SW(), kw=sw*PR.kidW;
+  kid.forEach(s=>{
+    if(s.length===1){ el('circle',{cx:s[0][0],cy:s[0][1],r:kw,fill:'#2563eb'},g); return; }
+    if(colorFn){ // tracé coloré selon la précision
+      for(let i=1;i<s.length;i++) el('line',{x1:s[i-1][0],y1:s[i-1][1],x2:s[i][0],y2:s[i][1],stroke:colorFn(s[i]),'stroke-width':kw,'stroke-linecap':'round'},g);
+    } else el('path',{d:'M'+s.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' L'),fill:'none',stroke:'#2563eb','stroke-width':kw,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+  });
+}
+function renderLetters(){
+  const box=$('letters'); box.innerHTML='';
+  Object.keys(DATA.glyphs).forEach(c=>{
+    const open=isOpen(c);
+    const b=document.createElement('button'); b.className='lt'+(c===cur?' sel':'')+(open?'':' lock'); b.innerHTML=letterIcon(c,38);
+    b.insertAdjacentHTML('beforeend', letterMarks(c, open));
+    b.onclick=()=>{ if(!open){ wiggle(b); toast(lockMsg(c)); return; } selectLetter(c); }; box.appendChild(b);
+  });
+  // 20+ lettres : garder la lettre choisie visible au centre de la barre
+  const sel=box.querySelector('.lt.sel'); if(sel){ const br=box.getBoundingClientRect(), sr=sel.getBoundingClientRect(); box.scrollLeft += (sr.left+sr.width/2)-(br.left+br.width/2); }
+  $('coins').textContent='🪙 '+save.coins;
+}
+
+// ======================= Tracé au doigt =======================
+function toLocal(ev){ const pt=board.createSVGPoint(); pt.x=ev.clientX; pt.y=ev.clientY; const p=pt.matrixTransform(board.getScreenCTM().inverse()); return [p.x,p.y]; }
+board.addEventListener('pointerdown',ev=>{ ev.preventDefault(); stopDemo(); if(lastR) return; board.setPointerCapture(ev.pointerId); drawingStroke=[[...toLocal(ev), ev.timeStamp]]; kid.push(drawingStroke); drawKid(); });
+board.addEventListener('pointermove',ev=>{ if(!drawingStroke) return; const evs=ev.getCoalescedEvents?ev.getCoalescedEvents():[ev];
+  for(const e of evs){ const p=toLocal(e); if(dist(p,drawingStroke[drawingStroke.length-1])>U()*0.004) drawingStroke.push([p[0],p[1],e.timeStamp||ev.timeStamp]); } drawKid(); });
+const endStroke=(ev)=>{ if(drawingStroke && ev && ev.timeStamp){ const l=drawingStroke[drawingStroke.length-1]; drawingStroke.endT=ev.timeStamp; } drawingStroke=null; };
+board.addEventListener('pointerup',endStroke); board.addEventListener('pointercancel',endStroke);
+function resetTry(){ kid=[]; lastR=null; $('app').classList.remove('res'); render(); }
+$('clearBtn').onclick=resetTry;
+window.addEventListener('resize',()=>render());
+
+// ======================= Démo animée =======================
+function stopDemo(){ if(demoHandle){ cancelAnimationFrame(demoHandle); demoHandle=null; const f=$('fx'); if(f) f.innerHTML=''; } }
+let demoTok=0;
+function demo(){
+  stopDemo(); demoTok++; kid=[]; drawKid();
+  const u=U(), sw=u/90, M=model(cur), fx=$('fx');
+  const items=[]; M.strokes.forEach((S,si)=>S.steps.forEach((st,k)=>items.push({pts:stepPoints(st,u*0.006), lift:k===0})));
+  const pen=el('circle',{r:sw*5,fill:'#f582ae',stroke:'#fff','stroke-width':sw*1.4,opacity:0},fx);
+  let idx=0, j=0, t0=null, wait=0.5, line=null;
+  const speed=u*0.45; // unités/s
+  function f(ts){
+    if(t0===null) t0=ts; const dt=(ts-t0)/1000; t0=ts;
+    const it=items[idx];
+    if(wait>0){ wait-=dt; pen.setAttribute('cx',it.pts[0][0]); pen.setAttribute('cy',it.pts[0][1]); pen.setAttribute('opacity', it.lift? Math.max(0,1-wait/0.5) : 1);
+      if(wait<=0){ line=el('path',{d:'',fill:'none',stroke:'#f582ae','stroke-width':sw*3.4,'stroke-linecap':'round','stroke-linejoin':'round',opacity:.85},fx); line._pts=[it.pts[0]]; j=0; } }
+    else {
+      const adv=Math.max(1,Math.round(dt*speed/(u*0.006)));
+      for(let k=0;k<adv && j<it.pts.length-1;k++){ j++; line._pts.push(it.pts[j]); }
+      line.setAttribute('d','M'+line._pts.map(q=>q.join(',')).join(' L'));
+      pen.setAttribute('cx',it.pts[j][0]); pen.setAttribute('cy',it.pts[j][1]);
+      if(j>=it.pts.length-1){ idx++; if(idx>=items.length){ demoHandle=null; setTimeout(()=>{ pen.remove(); },600);
+          if(curLv>1){ const tok=++demoTok; setTimeout(()=>{ if(tok!==demoTok) return; [...fx.children].forEach(n=>n.animate([{opacity:1},{opacity:0}],{duration:700,fill:'forwards'})); setTimeout(()=>{ if(tok===demoTok && !demoHandle) fx.innerHTML=''; },750); },700); }
+          return; }
+        wait= items[idx].lift? 0.5 : 0.25; }
+    }
+    demoHandle=requestAnimationFrame(f);
+  }
+  demoHandle=requestAnimationFrame(f);
+}
+$('demoBtn').onclick=demo;
+
+// ======================= SCORE =======================
+// Tout est mesuré en unités de police ; la tolérance est proportionnelle à la hauteur des petites lettres.
+function scoreAttempt(c, strokesKid, L){
+  const u=U(), xh=XH();
+  const tau = TAU();          // « sur la ligne » si à moins de ~1/9 de la hauteur d'un a
+  const h=u*0.01;
+  const M=model(c);
+  // référence ordonnée (toutes étapes bout à bout) + infos de traits
+  const ref=[]; const refStrokeStart=[];
+  M.strokes.forEach(S=>{ refStrokeStart.push(ref.length); S.steps.forEach(st=>{ const p=stepPoints(st,h); ref.push(...(ref.length&&refStrokeStart[refStrokeStart.length-1]!==ref.length? p.slice(1):p)); }); });
+  // Niveaux 2 à 4 : on recale le tracé sur la lettre (taille + position, pas de rotation) avant de noter
+  let T=null;
+  if((L||1)>=2 && strokesKid.some(s=>s.length>1)){
+    T=fitScaleMove(strokesKid, ref, L);
+    strokesKid=strokesKid.map(s=>{ const o=s.map(q=> q.length>2? [T.s*q[0]+T.tx, T.s*q[1]+T.ty, q[2]] : [T.s*q[0]+T.tx, T.s*q[1]+T.ty]); if(s.endT) o.endT=s.endT; return o; });
+  }
+  const kidPts=[]; strokesKid.forEach(s=>{ const r= s.length>1? resample(s,h) : s.map(q=>q.slice()); kidPts.push(...r); });
+  const res={tau, nRef:ref.length, nKid:kidPts.length, T, L:L||1};
+  if(kidPts.length<3){ return {...res, total:0, empty:true, crit:{precision:0,coverage:0,order:0,start:0,fluency:0,speed:0}}; }
+  const nn=(p,arr)=>{ let m=Infinity; for(const q of arr){ const d=(p[0]-q[0])**2+(p[1]-q[1])**2; if(d<m) m=d; } return Math.sqrt(m); };
+  // 1) Précision : distance moyenne du tracé de l'enfant au modèle
+  const dKid=kidPts.map(p=>nn(p,ref)); const meanD=dKid.reduce((a,b)=>a+b,0)/dKid.length;
+  const precision = clamp01(1 - (meanD - tau*0.05)/(tau*1.2));
+  // 2) Couverture : part du modèle « recouverte » par le tracé
+  const covered=ref.map(p=>nn(p,kidPts)<=tau*1.1); const coverage=covered.filter(Boolean).length/ref.length;
+  // 3) Ordre et sens : alignement temporel (DTW) entre le tracé et le modèle parcouru dans l'ordre.
+  //    Si l'enfant suit le bon ordre, le coût aligné reste proche de la simple distance au modèle.
+  const A=resample(kidPts, u*0.025), B=resample(ref, u*0.025);
+  const dtw=dtwMean(A,B);
+  const nnA=A.map(p=>nn(p,B)).reduce((a,b)=>a+b,0)/A.length;
+  const nnB=B.map(p=>nn(p,A)).reduce((a,b)=>a+b,0)/B.length;
+  const excess=Math.max(0, dtw - (nnA+nnB)/2);
+  const order = clamp01(1 - (excess - tau*0.2)/(tau*1.4));
+  // 4) Point de départ
+  const dStart=dist(kidPts[0], ref[0]); const start = clamp01(1 - (dStart - tau*0.7)/(tau*1.6));
+  // 5) Levées du crayon en trop (en liée, on ne lève pas le crayon au milieu d'une lettre)
+  const extraLifts=Math.max(0, strokesKid.filter(s=>s.length>1||strokesKid.length>1).length - M.strokes.length);
+  const liftPenalty=Math.min(0.25, extraLifts*0.08);
+  // Un tracé à l'envers ou très loin de la ligne ne peut pas avoir une bonne note,
+  // même s'il « recouvre » la lettre : ces deux critères servent aussi de verrou.
+  // 6) Fluidité : (a) tremblements = virages en trop par rapport au modèle, (b) hésitations = arrêts en plein trait
+  const turnPerLen=(pts)=>{ const Q=resample(pts, u*0.04); let T=0, L=0; for(let k=2;k<Q.length;k++){ const a=Math.atan2(Q[k-1][1]-Q[k-2][1],Q[k-1][0]-Q[k-2][0]), b=Math.atan2(Q[k][1]-Q[k-1][1],Q[k][0]-Q[k-1][0]); let d=Math.abs(b-a); if(d>Math.PI) d=2*Math.PI-d; T+=d; } for(let k=1;k<Q.length;k++) L+=dist(Q[k],Q[k-1]); return {T,L}; };
+  const refTL=M.strokes.flatMap(S=>S.steps.map(st=>turnPerLen(stepPoints(st,h)))).reduce((a,b)=>({T:a.T+b.T,L:a.L+b.L}),{T:0,L:0});
+  const kidTL=strokesKid.filter(s=>s.length>2).map(s=>turnPerLen(s.map(q=>[q[0],q[1]]))).reduce((a,b)=>({T:a.T+b.T,L:a.L+b.L}),{T:0,L:0});
+  const refTPL=refTL.T/Math.max(1,refTL.L), kidTPL=kidTL.T/Math.max(1,kidTL.L);
+  const wiggleExcess=Math.max(0,(kidTPL-refTPL)/Math.max(1e-6,refTPL));
+  const smooth=clamp01(1-(wiggleExcess-0.25)/1.3);
+  let pauses=0; const timed=strokesKid.every(s=>s.every(q=>q.length>2));
+  if(timed) for(const s of strokesKid){ // arrêt = moins de 0.02 em parcouru pendant plus de 0.35 s, au milieu du trait
+    let i=1; while(i<s.length-1){ let j=i; while(j+1<s.length && dist(s[j+1],s[i])<u*0.02) j++;
+      if(j<s.length-1 && s[j+1][2]-s[i][2]>350){ pauses++; i=j+1; } else i++; } }
+  const fluency = clamp01(0.7*smooth + 0.3*(1-Math.min(1,pauses*0.4)));
+  // 7) Vitesse : du premier appui à la fin du dernier trait (pas jusqu'à « Valider »)
+  let duration=null, expected=null, speed=1;
+  const refLen=polyLenOf(ref);
+  if(timed){
+    const t0=strokesKid[0][0][2], last=strokesKid[strokesKid.length-1], t1=last.endT||last[last.length-1][2];
+    duration=(t1-t0)/1000; expected=(refLen/u)/0.45 + 0.4*(M.strokes.length-1);
+    speed=clamp01(1-(duration-expected)/(1.5*expected));
+  }
+  const base = 0.32*precision + 0.15*coverage + 0.20*order + 0.10*start + 0.15*fluency + 0.08*speed;
+  const gate = Math.min(1, 0.4+0.6*order) * Math.min(1, 0.3+0.7*precision);
+  const raw = Math.max(0, base*gate - liftPenalty);
+  const total = Math.round(rawToScore(Math.pow(raw, PR.sev)));
+  return {...res, raw, meanD, dStart, dtw, nnA, nnB, excess, extraLifts, total, covered, ref, refTPL, kidTPL, pauses, duration, expected, crit:{precision, coverage, order, start, fluency, speed}};
+}
+// Barème : note brute (0..1) -> points. Courbe en S couchée : généreuse au milieu, très serrée en haut.
+// 0.5 -> 50 (moyen), 0.68 -> 75 (pas mal), 0.82 -> 90 (très bien), 0.92 -> 95 (exceptionnel), 100 seulement pour ~parfait.
+const SCORE_CURVE=[[0,0],[0.30,20],[0.50,50],[0.68,75],[0.82,90],[0.92,95],[0.98,98.5],[1,100]];
+function rawToScore(r){ r=clamp01(r); for(let i=1;i<SCORE_CURVE.length;i++){ const [x0,y0]=SCORE_CURVE[i-1],[x1,y1]=SCORE_CURVE[i];
+  if(r<=x1) return y0+(y1-y0)*(r-x0)/(x1-x0); } return 100; }
+function polyLenOf(P){ let L=0; for(let i=1;i<P.length;i++) L+=dist(P[i],P[i-1]); return L; }
+function clamp01(x){ return Math.max(0,Math.min(1,x)); }
+function dtwMean(A,B){ // DTW classique, coût moyen le long du chemin
+  const n=A.length, m=B.length, INF=1e18;
+  let prev=new Float64Array(m+1).fill(INF), prevL=new Float64Array(m+1);
+  prev[0]=0;
+  let curr=new Float64Array(m+1), currL=new Float64Array(m+1);
+  for(let i=1;i<=n;i++){
+    curr.fill(INF); curr[0]=INF;
+    for(let j=1;j<=m;j++){
+      const d=dist(A[i-1],B[j-1]);
+      let best=prev[j-1], bl=prevL[j-1];
+      if(prev[j]<best){ best=prev[j]; bl=prevL[j]; }
+      if(curr[j-1]<best){ best=curr[j-1]; bl=currL[j-1]; }
+      curr[j]=best+d; currL[j]=bl+1;
+    }
+    [prev,curr]=[curr,prev]; [prevL,currL]=[currL,prevL];
+  }
+  return prev[m]/Math.max(1,prevL[m]);
+}
+// Recalage : échelle uniforme + translation (moindres carrés), appariement d'abord le long du tracé, puis par DTW (respecte l'ordre)
+function fitScaleMove(strokesKid, ref, L){
+  const u=U(), xh=XH(), K=[];
+  strokesKid.forEach(s=>{ const q=s.map(p=>[p[0],p[1]]); K.push(...(q.length>1? resample(q,u*0.02) : q)); });
+  const Rr=ref.filter((p,i)=>i%2===0);
+  if(K.length<3 || Rr.length<3) return {s:1,tx:0,ty:0};
+  const smin= L===2? 1/(1+PR.l2Scale) : 1/PR.l34Scale, smax= L===2? 1+PR.l2Scale : PR.l34Scale;
+  const move= L===2? PR.l2Move*xh : Infinity;
+  const solve=pairs=>{
+    let kx=0,ky=0,rx=0,ry=0; for(const [k,r] of pairs){ kx+=k[0]; ky+=k[1]; rx+=r[0]; ry+=r[1]; } const n=pairs.length; kx/=n; ky/=n; rx/=n; ry/=n;
+    let num=0, den=0; for(const [k,r] of pairs){ num+=(k[0]-kx)*(r[0]-rx)+(k[1]-ky)*(r[1]-ry); den+=(k[0]-kx)**2+(k[1]-ky)**2; }
+    let sc= den>1e-6? num/den : 1; sc=Math.max(smin, Math.min(smax, sc));
+    // déplacement du centre du tracé : borné au niveau 2
+    let dx=rx-sc*kx, dy=ry-sc*ky; let mx=dx+(sc-1)*kx, my=dy+(sc-1)*ky; const m=Math.hypot(mx,my);
+    if(m>move){ mx*=move/m; my*=move/m; dx=mx-(sc-1)*kx; dy=my-(sc-1)*ky; }
+    return {s:sc, tx:dx, ty:dy};
+  };
+  let T=solve(K.map((p,i)=>[p, Rr[Math.round(i*(Rr.length-1)/Math.max(1,K.length-1))]]));
+  for(let it=0; it<3; it++){
+    const KT=K.map(p=>[T.s*p[0]+T.tx, T.s*p[1]+T.ty]);
+    T=solve(dtwPath(KT,Rr).map(([i,j])=>[K[i],Rr[j]]));
+  }
+  return T;
+}
+function dtwPath(A,B){
+  const n=A.length, m=B.length, D=new Float64Array(n*m);
+  for(let i=0;i<n;i++) for(let j=0;j<m;j++){ const d=dist(A[i],B[j]); let b;
+    if(i===0&&j===0) b=0; else if(i===0) b=D[j-1]; else if(j===0) b=D[(i-1)*m]; else b=Math.min(D[(i-1)*m+j-1], D[(i-1)*m+j], D[i*m+j-1]);
+    D[i*m+j]=b+d; }
+  const path=[]; let i=n-1, j=m-1; path.push([i,j]);
+  while(i>0||j>0){ if(i===0) j--; else if(j===0) i--; else { const a=D[(i-1)*m+j-1], b=D[(i-1)*m+j], c=D[i*m+j-1]; if(a<=b&&a<=c){i--;j--;} else if(b<=c) i--; else j--; } path.push([i,j]); }
+  return path;
+}
+function starsFor(total){ return total>=PR.star3?3 : total>=PR.star2?2 : total>=PR.star1?1 : 0; }
+
+// ======================= Validation + animation du résultat =======================
+$('okBtn').onclick=()=>{
+  stopDemo();
+  const R=scoreAttempt(cur, kid, curLv);
+  if(R.empty){ wiggle($('okBtn')); return; }
+  R.mults=attemptMults(cur, curLv);   // ×niveau, ✨, 🥱 : figés au moment de valider
+  lastR=R; $('app').classList.add('res');
+  render();            // la scène rapetisse : on recadre, puis le diagnostic est redessiné
+  showResult(R);
+};
+function critRows(C){ return [
+    ['🎯','Sur la ligne',C.precision], ['🖍️','Toute la lettre',C.coverage],
+    ['➡️','Bon sens, bon ordre',C.order], ['🟢','Bon départ',C.start],
+    ['🌊','Bien fluide',C.fluency], ['⏱️','Bonne vitesse',C.speed] ]; }
+function showResult(R, quick){
+  const st=starsFor(R.total);
+  const spans=$('stars').children; [...spans].forEach(s=>s.classList.remove('on'));
+  const msgs=['On réessaie ? 💪','Bien essayé ! 🙂','Bravo ! 😃','Super champion ! 🏆'];
+  $('msg').textContent=msgs[st];
+  const rows=critRows(R.crit), colr=v=>v>=.8?'#22c55e':v>=.5?'#f59e0b':'#ef4444';
+  $('crit').innerHTML=rows.map(r=>`<div><span>${r[0]}</span><small>${r[1]}</small><div class="bar"><i style="background:${colr(r[2])}"></i></div></div>`).join('');
+  const bars=[...$('crit').querySelectorAll('.bar i')];
+  const setBars=()=>bars.forEach((b,i)=>b.style.width=Math.round(rows[i][2]*100)+'%');
+  $('debug').classList.toggle('show', !!PR.debug);
+  const C=R.crit;
+  $('debug').textContent = `total=${R.total} (brut ${(R.raw*100).toFixed(1)}, sévérité ${PR.sev})  étoiles=${st}\nprécision=${C.precision.toFixed(2)} (dist. moy. ${R.meanD.toFixed(0)} u, tol ${R.tau.toFixed(0)} u)\ncouverture=${C.coverage.toFixed(2)}\nordre/sens=${C.order.toFixed(2)} (DTW ${R.dtw.toFixed(0)} u, plus proche ${((R.nnA+R.nnB)/2).toFixed(0)} u, excès ${R.excess.toFixed(0)} u)\ndépart=${C.start.toFixed(2)} (à ${R.dStart.toFixed(0)} u)\nfluidité=${C.fluency.toFixed(2)} (virages/longueur enfant ${(R.kidTPL*1000).toFixed(1)} vs modèle ${(R.refTPL*1000).toFixed(1)}, arrêts ${R.pauses})\nvitesse=${C.speed.toFixed(2)} (${R.duration==null?'?':R.duration.toFixed(1)} s, attendu ${R.expected==null?'?':R.expected.toFixed(1)} s)\nlevées en trop=${R.extraLifts}`;
+  const mults=R.mults||[], mult=mults.reduce((a,m)=>a*m.x,1), boosted=Math.round(R.total*mult);
+  const sc=$('score'), mb=$('mult'); sc.classList.remove('boost'); mb.innerHTML=''; $('base').textContent='';
+  const chipHTML=m=>`<span class="chip ${m.cls}">${m.label}</span>`;
+  const baseTxt=()=> mults.length? `${R.total} pts ${mults.map(m=>'× '+fmtX(m.x)).join(' ')}` : '';
+  if(quick){ // recalcul après un changement de réglage : pas d'animation ni de pièces
+    sc.textContent=boosted+' pts'; if(mults.length){ sc.classList.add('boost'); mb.innerHTML=mults.map(chipHTML).join(''); $('base').textContent=baseTxt(); }
+    for(let s=0;s<st;s++) spans[s].classList.add('on'); setBars(); return; }
+  sc.textContent='0'; $('rprog').innerHTML='';
+  requestAnimationFrame(setBars);
+  const th=[PR.star1,PR.star2,PR.star3], t0=performance.now(), dur=1200;
+  (function tick(now){ const k=Math.min(1,(now-t0)/dur), v=Math.round(R.total*(1-Math.pow(1-k,3))); sc.textContent=v+' pts';
+    for(let s=0;s<3;s++) if(st>s && v>=th[s]) spans[s].classList.add('on');
+    if(k<1) requestAnimationFrame(tick); else boostStep(0, R.total); })(t0);
+  // chaque multiplicateur arrive l'un après l'autre et fait monter (ou descendre) le nombre
+  function boostStep(i, from){
+    if(i>=mults.length){ finish(); return; }
+    const m=mults[i], to=Math.round(from*m.x);
+    setTimeout(()=>{
+      mb.insertAdjacentHTML('beforeend', chipHTML(m)); if(m.x>1) tinySound(i); 
+      const t1=performance.now();
+      (function up(now){ const k=Math.min(1,(now-t1)/700), v=Math.round(from+(to-from)*(1-Math.pow(1-k,3))); sc.textContent=v+' pts';
+        if(k<1) requestAnimationFrame(up); else { if(m.x>1){ sc.classList.add('boost'); sc.classList.remove('bump'); void sc.offsetWidth; sc.classList.add('bump'); } $('base').textContent=baseTxt(); boostStep(i+1, to); } })(t1);
+    }, 250);
+  }
+  function finish(){
+    const gain=Math.round((st*5 + (st? Math.round(R.total/20):0))*mult);
+    if(gain){ flyCoins(gain); save.coins+=gain; }
+    save.best[cur]=Math.max(save.best[cur]||0, st); persist();
+    if(st===3) confetti();
+    if(navigator.vibrate) navigator.vibrate(st>=2?[60,60,60]:40);
+    const ev=progressAfter(cur, R.L||1, R.total, st);
+    renderLetters(); renderLevels(); renderStatus();
+    showResProg(cur, R.L||1, ev.won);
+    checkRecord(cur, R.L||1, R.total);
+    ev.events.forEach(e=>queuePop(()=> e.type==='tired'? showTired(e.c) : showUnlock(e)));
+  }
+}
+function fmtX(x){ return String(x).replace('.',','); }
+function flyCoins(n){
+  const from=$('score').getBoundingClientRect(), to=$('coins').getBoundingClientRect();
+  for(let i=0;i<Math.min(n,8);i++){ const c=document.createElement('div'); c.className='coin-fly'; c.textContent='🪙'; c.style.left=(from.left+from.width/2)+'px'; c.style.top=from.top+'px'; document.body.appendChild(c);
+    setTimeout(()=>{ c.style.left=(to.left+10)+'px'; c.style.top=(to.top+4)+'px'; c.style.opacity='.3'; }, 60+i*90); setTimeout(()=>c.remove(), 1100+i*90); }
+}
+function confetti(){
+  const cols=['#f582ae','#8bd3dd','#fde047','#22c55e','#a78bfa'];
+  for(let i=0;i<60;i++){ const d=document.createElement('div'); d.className='confetti'; d.style.background=cols[i%cols.length]; d.style.left=(Math.random()*100)+'vw'; d.style.top='-20px'; document.body.appendChild(d);
+    const dx=(Math.random()-.5)*200, rot=Math.random()*720, dur=1500+Math.random()*1200;
+    d.animate([{transform:'translate(0,0) rotate(0)'},{transform:`translate(${dx}px,${innerHeight+40}px) rotate(${rot}deg)`}],{duration:dur,easing:'cubic-bezier(.2,.6,.4,1)'}).onfinish=()=>d.remove(); }
+}
+function wiggle(b){ b.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:300}); }
+$('againBtn').onclick=resetTry;
+$('nextBtn').onclick=()=>selectLetter(nextLetter());
+
+// ======================= Réglages parents =======================
+// Menus adultes : il faut garder le doigt 2 s sur le bouton (un anneau se remplit) pour éviter les ouvertures par accident
+function holdToOpen(btn, open, ms=2000){
+  btn.classList.add('hold'); let t0=null, raf=null;
+  const stop=()=>{ if(raf) cancelAnimationFrame(raf); raf=null; t0=null; btn.style.setProperty('--p',0); };
+  btn.addEventListener('pointerdown',e=>{ e.preventDefault(); try{ btn.setPointerCapture(e.pointerId); }catch(_){} t0=performance.now();
+    const f=now=>{ if(t0===null) return; const k=Math.min(1,(now-t0)/ms); btn.style.setProperty('--p',k);
+      if(k>=1){ stop(); if(navigator.vibrate) navigator.vibrate(30); open(); } else raf=requestAnimationFrame(f); };
+    raf=requestAnimationFrame(f); });
+  btn.addEventListener('pointerup',()=>{ if(t0!==null && performance.now()-t0<ms) toast('✋ Garde le doigt appuyé 2 secondes'); stop(); });
+  ['pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,stop));
+  btn.addEventListener('contextmenu',e=>e.preventDefault());
+}
+holdToOpen($('gearBtn'), ()=>$('parent').classList.add('show'));
+$('closeParent').onclick=()=>{ $('parent').classList.remove('show'); render(); };
+$('resetCoins').onclick=()=>{ const b=$('resetCoins'); if(b.dataset.sure){ save.coins=0; save.best={}; persist(); renderLetters(); b.textContent='Remis à 0 ✓'; delete b.dataset.sure; } else { b.dataset.sure=1; b.textContent='Sûr ? Appuie encore'; } };
+
+// ======================= Panneau 🎨 (provisoire) =======================
+function buildTune(){
+  const body=$('tuneBody'); body.innerHTML='';
+  for(const row of PARAM_SCHEMA){
+    if(row.length===1){ const h=document.createElement('h4'); h.textContent=row[0]; body.appendChild(h); continue; }
+    const [key,label,type,min,max,step]=row, lab=document.createElement('label'), inp=document.createElement('input');
+    if(type==='b'){ lab.className='ck'; inp.type='checkbox'; inp.checked=!!PR[key]; lab.append(inp, label); }
+    else if(type==='c'){ inp.type='color'; inp.value=PR[key]; const o=document.createElement('output'); lab.append(label, inp, o); }
+    else { inp.type='range'; inp.min=min; inp.max=max; inp.step=step; inp.value=PR[key]; const o=document.createElement('output'); o.textContent=PR[key]; lab.append(label, inp, o);
+      inp.addEventListener('input',()=>{ o.textContent=inp.value; }); }
+    inp.addEventListener(type==='n'?'input':'change',()=>{ PR[key]= type==='b'? inp.checked : type==='n'? +inp.value : inp.value; saveParams(); applyParams(); });
+    body.appendChild(lab);
+  }
+}
+let tuneTimer=null;
+function applyParams(){ clearTimeout(tuneTimer); tuneTimer=setTimeout(()=>{
+  if(!isOpen(cur)) cur=order()[0]; curLv=Math.min(curLv, maxLv(cur)); pickBonus(null); progPersist();
+  if(lastR){ const m=lastR.mults; lastR=scoreAttempt(cur, kid, curLv); lastR.mults=m; render(); showResult(lastR, true); } else render(); }, 30); }
+holdToOpen($('tuneBtn'), ()=>{ buildTune(); $('tune').classList.add('show'); });
+$('tuneClose').onclick=()=>$('tune').classList.remove('show');
+$('tuneReset').onclick=()=>{ PR={...PARAM_DEFAULTS}; saveParams(); buildTune(); applyParams(); };
+$('tuneCopy').onclick=()=>{
+  const changed={}; for(const k in PR) if(PR[k]!==PARAM_DEFAULTS[k]) changed[k]=PR[k];
+  const txt=JSON.stringify({params:PR, modifies:changed}, null, 1);
+  const done=ok=>{ const b=$('tuneCopy'); b.textContent= ok? '✓ Copié !' : 'Copie ci-dessous ⬇'; setTimeout(()=>b.textContent='📋 Copier les paramètres',1800); };
+  let ta=$('tuneTxt'); if(!ta){ ta=document.createElement('textarea'); ta.id='tuneTxt'; ta.readOnly=true; $('tuneBody').prepend(ta); }
+  ta.value=txt;
+  try{ navigator.clipboard.writeText(txt).then(()=>done(true), ()=>{ ta.select(); done(false); }); }catch(e){ ta.select(); done(false); }
+};
+$('importFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ const d=JSON.parse(t); if(!d.glyphs) throw 0;
+  const ok={}; for(const c in d.glyphs) if(d.glyphs[c].pieces&&d.glyphs[c].pieces.length) ok[c]=d.glyphs[c];
+  DATA={font:d.font, glyphs:ok, updated:d.updated||new Date().toISOString()}; try{ localStorage.setItem('liee-jeu-letters', JSON.stringify(DATA)); }catch(e){} ICON_CACHE.clear(); ICON_Y=null; cur=Object.keys(ok)[0]; resetTry(); $('importMsg').textContent=Object.keys(ok).length+' lettre(s) chargée(s) ✓'; }catch(err){ $('importMsg').textContent='Fichier non reconnu'; } }); };
+
+// ======================= RECORDS PAR LETTRE =======================
+// Stockage séparé : { names:[...], last:'Paul', recs:{ a:{score, name, date} } }
+const REC_KEY='liee-jeu-records', REC_NAMES=['Paul','Georges','papa','maman'];
+let REC={names:REC_NAMES.slice(), last:null, recs:{}};
+try{ const r=JSON.parse(localStorage.getItem(REC_KEY)); if(r&&r.recs){ REC=r; if(!Array.isArray(REC.names)) REC.names=REC_NAMES.slice(); } }catch(e){}
+function recPersist(){ try{ localStorage.setItem(REC_KEY, JSON.stringify(REC)); }catch(e){} }
+function escH(t){ return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function recKey(c,L){ return (L||1)===1? c : c+'@'+L; }
+function renderRecord(pop){
+  const b=$('recBadge'), r=REC.recs[recKey(cur,curLv)];
+  if(r){ b.className=''; b.innerHTML=`🏆 ${r.score}<span class="rn">${escH(r.name)}</span>`; }
+  else { b.className='none'; b.textContent='🏆 pas encore de record'; }
+  if(pop){ void b.offsetWidth; b.classList.add('pop'); }
+}
+function checkRecord(c, L, total){
+  const key=recKey(c,L), r=REC.recs[key];
+  // premier record d'une lettre (à ce niveau) : il faut au moins une étoile ; ensuite il faut faire strictement mieux
+  if(r ? total<=r.score : total<PR.star1) return;
+  queuePop(()=>{
+    setTimeout(()=>{ fireworks(); bravoSound(); if(navigator.vibrate) navigator.vibrate([80,60,80,60,200]); }, 250);
+    setTimeout(()=>openRecModal(c, L, total, r), 1500);
+  });
+}
+function openRecModal(c, L, total, prev){
+  const lv= L>1? ` niveau ${LV[L].ic}` : '';
+  $('recSub').textContent = prev ? `Lettre « ${c} »${lv} : ${total} pts (avant : ${prev.score}, ${prev.name})` : `Premier record de la lettre « ${c} »${lv} : ${total} pts`;
+  const box=$('recNames'); box.innerHTML='';
+  const key=recKey(c,L);
+  REC.names.forEach(n=>{ const b=document.createElement('button'); b.textContent=n; if(n===REC.last) b.className='last'; b.onclick=()=>saveRecord(key,total,n); box.appendChild(b); });
+  $('recNew').value='';
+  $('recNewOk').onclick=()=>{ const n=$('recNew').value.trim(); if(!n){ wiggle($('recNew')); return; } saveRecord(key,total,n); };
+  $('recNew').onkeydown=e=>{ if(e.key==='Enter') $('recNewOk').click(); };
+  $('recModal').classList.add('show');
+}
+function saveRecord(key,total,name){
+  const i=REC.names.findIndex(n=>n.toLowerCase()===name.toLowerCase());
+  if(i<0) REC.names.push(name); else name=REC.names[i];
+  REC.last=name; REC.recs[key]={score:total, name, date:new Date().toISOString().slice(0,10)}; recPersist();
+  $('recModal').classList.remove('show');
+  if(key===recKey(cur,curLv)) renderRecord(true);
+  setTimeout(nextPop, 300);
+}
+// --- feux d'artifice (canvas plein écran)
+function fireworks(){
+  const cv=$('fw'), ctx=cv.getContext('2d'), dpr=window.devicePixelRatio||1;
+  cv.width=innerWidth*dpr; cv.height=innerHeight*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  const cols=['#f582ae','#fde047','#22c55e','#8bd3dd','#a78bfa','#fb923c','#ef4444'];
+  const parts=[], rockets=[]; let t0=null;
+  for(let i=0;i<6;i++) rockets.push({at:i*0.28, x:innerWidth*(0.15+0.7*Math.random()), y:innerHeight, ty:innerHeight*(0.15+0.3*Math.random()), done:false, col:cols[i%cols.length]});
+  function burst(x,y,col){ const n=46; for(let k=0;k<n;k++){ const a=2*Math.PI*k/n+Math.random()*0.2, v=2.2+Math.random()*2.8;
+    parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,col: Math.random()<0.25? '#fff':col, r:2+Math.random()*1.6}); } }
+  function f(ts){
+    if(t0===null) t0=ts; const t=(ts-t0)/1000;
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+    for(const r of rockets){ if(r.done||t<r.at) continue; const k=Math.min(1,(t-r.at)/0.55), y=innerHeight+(r.ty-innerHeight)*(1-Math.pow(1-k,2));
+      ctx.fillStyle=r.col; ctx.beginPath(); ctx.arc(r.x,y,3,0,7); ctx.fill();
+      if(k>=1){ r.done=true; burst(r.x,r.ty,r.col); } }
+    for(const p of parts){ p.x+=p.vx; p.y+=p.vy; p.vx*=0.975; p.vy=p.vy*0.975+0.06; p.life-=0.012;
+      if(p.life<=0) continue; ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill(); }
+    ctx.globalAlpha=1;
+    if(t<4.2) requestAnimationFrame(f); else ctx.clearRect(0,0,innerWidth,innerHeight);
+  }
+  requestAnimationFrame(f);
+}
+// --- petit « ta-da » synthétisé (pas de fichier son)
+let AC=null;
+function bravoSound(){
+  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume();
+    const now=AC.currentTime+0.02, master=AC.createGain(); master.gain.value=0.22; master.connect(AC.destination);
+    const note=(f,t,d,type='triangle',vol=1)=>{ const o=AC.createOscillator(), g=AC.createGain(); o.type=type; o.frequency.value=f;
+      g.gain.setValueAtTime(0,now+t); g.gain.linearRampToValueAtTime(vol,now+t+0.02); g.gain.exponentialRampToValueAtTime(0.001,now+t+d);
+      o.connect(g); g.connect(master); o.start(now+t); o.stop(now+t+d+0.05); };
+    [523.25,659.25,783.99].forEach((f,i)=>note(f,i*0.11,0.25));        // do mi sol
+    [1046.5,1318.5,1568].forEach(f=>note(f,0.36,1.1,'triangle',0.6));   // accord final
+    note(523.25,0.36,1.1,'sine',0.7);
+    for(let i=0;i<7;i++) note(2000+Math.random()*2500, 0.6+i*0.09+Math.random()*0.05, 0.15,'sine',0.25); // étincelles
+  }catch(e){}
+}
+// --- remise à 0 (réglages parents, avec confirmation)
+$('resetRecBtn').onclick=()=>$('recConfirm').classList.add('show');
+$('recNo').onclick=()=>$('recConfirm').classList.remove('show');
+$('recYes').onclick=()=>{ REC.recs={}; recPersist(); $('recConfirm').classList.remove('show'); renderRecord(); const b=$('resetRecBtn'); b.textContent='Records effacés ✓'; setTimeout(()=>b.textContent='Effacer tous les records…',2000); };
+
+// ======================= PROGRESSION : déblocage, niveaux, bonus ✨, lettre fatiguée 🥱, carte =======================
+// localStorage 'liee-jeu-prog' : { open: nb de lettres ouvertes (dans l'ordre), lv:{c:niveau max ouvert}, wins:{'c:L':réussites},
+//   seen:{c:n° du dernier essai}, t, bonus:[c..], streak:{c,n}, newL, fresh:{c:L}, cur }
+const LV=[null,{ic:'✏️',name:'Pointillés',x:1},{ic:'📏',name:'Lignes',x:1.5},{ic:'🔴',name:'Point de départ',x:2},{ic:'⬜',name:'Page blanche',x:3}];
+const PROG_KEY='liee-jeu-prog';
+function newProg(){ return {v:1, open:0, lv:{}, wins:{}, seen:{}, t:0, bonus:[], streak:{c:null,n:0}, newL:null, fresh:{}, cur:null}; }
+let PROG=newProg(); try{ const p=JSON.parse(localStorage.getItem(PROG_KEY)); if(p&&p.v===1) PROG=Object.assign(newProg(),p); }catch(e){}
+function progPersist(){ try{ localStorage.setItem(PROG_KEY, JSON.stringify(PROG)); }catch(e){} }
+let curLv=1;
+const order=()=>Object.keys(DATA.glyphs);
+function isOpen(c){ return PR.allOpen || order().indexOf(c) < PROG.open; }
+function maxLv(c){ return PR.allOpen? 4 : Math.min(4, PROG.lv[c]||1); }
+function winsOf(c,L){ return PROG.wins[c+':'+L]||0; }
+function lastOpen(){ return order()[Math.min(PROG.open, order().length)-1]; }
+function isTired(c){ return PROG.streak.c===c && PROG.streak.n>=PR.tiredN; }
+function initProgress(){
+  const o=order();
+  if(!PROG.open){ // première fois : les lettres déjà travaillées (étoiles ou record) restent ouvertes
+    let n=PR.startOpen; o.forEach((c,i)=>{ if((save.best[c]||0)>0 || REC.recs[c]) n=Math.max(n,i+1); });
+    PROG.open=Math.min(n,o.length);
+  }
+  PROG.open=Math.max(1,Math.min(PROG.open,o.length));
+  pickBonus(null); progPersist();
+  cur= PROG.cur && DATA.glyphs[PROG.cur] && isOpen(PROG.cur)? PROG.cur : o[0];
+  curLv=maxLv(cur);
+}
+// Lettres ✨ : priorité à la lettre nouvelle, puis à un niveau tout juste ouvert, puis aux lettres les moins jouées récemment
+function pickBonus(exclude){
+  const o=order().filter(isOpen), n=Math.min(PR.bonusN, Math.max(0,o.length-1));
+  PROG.bonus=PROG.bonus.filter(c=>DATA.glyphs[c] && isOpen(c));
+  while(PROG.bonus.length>n) PROG.bonus.pop();
+  const pri=c=>(c===PROG.newL? -1e9:0) + (PROG.fresh[c]? -1e6:0) + (PROG.seen[c]||0) + Math.random()*0.9;
+  const cand=o.filter(c=>!PROG.bonus.includes(c) && c!==exclude && !isTired(c)).sort((a,b)=>pri(a)-pri(b));
+  while(PROG.bonus.length<n && cand.length) PROG.bonus.push(cand.shift());
+}
+function attemptMults(c,L){
+  const m=[];
+  if(PROG.bonus.includes(c) && PR.bonusX!==1) m.push({x:PR.bonusX, label:'✨ ×'+fmtX(PR.bonusX), cls:''});
+  if(LV[L].x!==1) m.push({x:LV[L].x, label:LV[L].ic+' ×'+fmtX(LV[L].x), cls:'lvx'});
+  if(isTired(c)) m.push({x:0.5, label:'🥱 ×½', cls:'tir'});
+  return m;
+}
+// Après un essai : réussites, déblocages, bonus, série
+function progressAfter(c, L, total, st){
+  const events=[]; let won=false;
+  PROG.t++; PROG.seen[c]=PROG.t;
+  if(PROG.streak.c===c) PROG.streak.n++; else PROG.streak={c, n:1};
+  if(PROG.newL===c) PROG.newL=null;
+  if(PROG.fresh[c]===L) delete PROG.fresh[c];
+  if(total>=PR.winScore){
+    won=true; const k=c+':'+L; PROG.wins[k]=(PROG.wins[k]||0)+1;
+    if(PROG.wins[k]>=PR.winCount && !PR.allOpen){
+      if(L<4 && maxLv(c)===L){ PROG.lv[c]=L+1; PROG.fresh[c]=L+1; events.push({type:'lv', c, L:L+1}); }
+      if(L===1 && c===lastOpen() && PROG.open<order().length){ PROG.open++; PROG.newL=lastOpen(); events.push({type:'letter', c:PROG.newL}); }
+    }
+  }
+  if(st>=1 && PROG.bonus.includes(c)) PROG.bonus=PROG.bonus.filter(x=>x!==c);
+  if(PROG.newL && events.some(e=>e.type==='letter')) PROG.bonus=[PROG.newL, ...PROG.bonus.filter(x=>x!==PROG.newL)];
+  if(isTired(c)) PROG.bonus=PROG.bonus.filter(x=>x!==c);
+  if(PROG.streak.n===PR.tiredN) events.push({type:'tired', c});
+  pickBonus(c); progPersist();
+  return {events, won};
+}
+function nextLetter(){
+  if(PROG.newL && PROG.newL!==cur && isOpen(PROG.newL)) return PROG.newL;
+  const b=PROG.bonus.filter(x=>x!==cur); if(b.length) return b[0];
+  const o=order().filter(isOpen); return o[(o.indexOf(cur)+1)%o.length];
+}
+function selectLetter(c, L){
+  if(!isOpen(c)) return;
+  cur=c; curLv= L && L<=maxLv(c)? L : maxLv(c); PROG.cur=c; progPersist(); resetTry();
+  renderStatus(isTired(c)? 'tired' : PROG.bonus.includes(c)? 'bonus' : null);
+}
+// Icône d'une lettre : ses vrais morceaux (tracé central de la police), même ligne de base et même échelle pour toutes
+const ICON_CACHE=new Map(); let ICON_Y=null;
+function letterIcon(c, hpx){
+  const key=c+'|'+hpx; if(ICON_CACHE.has(key)) return ICON_CACHE.get(key);
+  const u=U(), g=DATA.glyphs[c]; if(!g) return escH(c);
+  if(!ICON_Y){ let y1=Infinity, y2=-Infinity; for(const k of order()) model(k).strokes.forEach(S=>S.steps.forEach(st=>stepPoints(st,u*0.03).forEach(p=>{ y1=Math.min(y1,p[1]); y2=Math.max(y2,p[1]); }))); ICON_Y=[y1,y2]; }
+  let x1=Infinity, x2=-Infinity;
+  model(c).strokes.forEach(S=>S.steps.forEach(st=>stepPoints(st,u*0.03).forEach(p=>{ x1=Math.min(x1,p[0]); x2=Math.max(x2,p[0]); })));
+  const sw=u*0.085, pad=sw*0.8, vx=x1-pad, vy=ICON_Y[0]-pad, vw=Math.max(x2-x1+2*pad, u*0.25), vh=ICON_Y[1]-ICON_Y[0]+2*pad;
+  const wpx=Math.round(hpx*vw/vh);
+  let body='';
+  for(const pc of g.pieces){ if(pc.dot) body+=`<circle cx="${pc.dot[0]}" cy="${pc.dot[1]}" r="${sw*0.75}" fill="currentColor"/>`; else if(pc.bez&&pc.bez.length) body+=`<path d="${bezPathD(pc.bez)}"/>`; }
+  const svg=`<svg class="lic" width="${wpx}" height="${hpx}" viewBox="${vx} ${vy} ${vw} ${vh}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-label="${escH(c)}">${body}</svg>`;
+  ICON_CACHE.set(key, svg); return svg;
+}
+function lockMsg(c){ const lo=lastOpen(); return `🔒 Pour ouvrir « ${c} » : réussis « ${lo} » ${PR.winCount} fois avec ${PR.winScore} points ou plus`; }
+function letterMarks(c, open){
+  if(!open) return '<span class="lk">🔒</span>';
+  let h=''; const best=save.best[c]||0, ml=maxLv(c);
+  if(best) h+=`<span class="st">${'⭐'.repeat(best)}</span>`;
+  h+='<span class="pp">'+[1,2,3,4].map(L=>`<i class="${L<=ml?'on':''}"></i>`).join('')+'</span>';
+  if(PROG.bonus.includes(c)) h+='<span class="bn">✨</span>';
+  if(PROG.newL===c) h+='<span class="nw">Nouveau</span>';
+  else if(isTired(c)) h+='<span class="ti">🥱</span>';
+  return h;
+}
+// Rangée des 4 niveaux + ronds de progression
+function renderLevels(){
+  const box=$('levels'); if(!box) return; box.innerHTML='';
+  const ml=maxLv(cur);
+  for(let L=1;L<=4;L++){
+    const b=document.createElement('button'); b.className='lv'+(L===curLv?' sel':'')+(L>ml?' lock':''); b.textContent=LV[L].ic; b.title=LV[L].name;
+    if(L>ml) b.insertAdjacentHTML('beforeend','<span class="lk">🔒</span>');
+    b.onclick=()=>{ if(L>ml){ wiggle(b); toast(`🔒 Réussis ${PR.winCount} fois le niveau ${LV[L-1].ic} avec ${PR.winScore} points ou plus`); return; } curLv=L; resetTry(); };
+    box.appendChild(b);
+  }
+  box.insertAdjacentHTML('beforeend', `<div class="prog">${progDots(cur,curLv)}</div>`);
+}
+function progDots(c,L,newIdx){
+  if(L>=4) return isTired(c)? '🥱' : '';
+  const need=PR.winCount, w= maxLv(c)>L? need : Math.min(need, winsOf(c,L));
+  const target= L===1 && c===lastOpen() && PROG.open<order().length ? '🔓' : (maxLv(c)>L? '✓' : LV[L+1].ic);
+  return Array.from({length:need},(_,i)=>`<i class="${i<w?'on':''}${i===newIdx?' new':''}"></i>`).join('')+` ${target}`;
+}
+function showResProg(c,L,won){
+  const r=$('rprog');
+  if(L>=4){ r.innerHTML= isTired(c)? '🥱 Cette lettre est fatiguée, essaie une lettre ✨ !' : ''; return; }
+  const w=Math.min(PR.winCount, winsOf(c,L));
+  let msg='';
+  if(isTired(c)) msg='🥱 Cette lettre est fatiguée, essaie une lettre ✨ !';
+  else if(maxLv(c)>L && w>=PR.winCount) msg='';
+  else if(w<PR.winCount) msg=`encore ${PR.winCount-w} × ${PR.winScore} pts`;
+  r.innerHTML=progDots(c,L, won? w-1 : -1)+(msg? ` <span style="margin-left:6px">${msg}</span>`:'');
+}
+// --- fenêtres en file (record, nouvelle lettre, nouveau niveau)
+let popQ=[], popBusy=false;
+function queuePop(fn){ popQ.push(fn); if(!popBusy) nextPop(); }
+function nextPop(){ const f=popQ.shift(); if(!f){ popBusy=false; return; } popBusy=true; f(); }
+function showUnlock(e){
+  confetti(); bravoSound(); if(navigator.vibrate) navigator.vibrate([60,40,60,40,160]);
+  if(e.type==='letter'){
+    $('ulBig').innerHTML=letterIcon(e.c,96); $('ulTitle').textContent='Nouvelle lettre !';
+    $('ulSub').textContent=`Tu as débloqué la lettre « ${e.c} ». Elle est ✨ bonus : elle rapporte le double !`;
+    $('ulGo').textContent=`✍️ Essayer « ${e.c} »`;
+    $('ulGo').onclick=()=>{ closeUnlock(); selectLetter(e.c,1); };
+  } else {
+    $('ulBig').textContent=LV[e.L].ic; $('ulTitle').textContent=`Niveau ${e.L} débloqué !`;
+    $('ulSub').textContent=`« ${e.c} » en mode ${LV[e.L].name.toLowerCase()} : plus difficile, mais les points sont × ${fmtX(LV[e.L].x)} !`;
+    $('ulGo').textContent='✍️ Essayer';
+    $('ulGo').onclick=()=>{ closeUnlock(); selectLetter(e.c,e.L); };
+  }
+  $('ulLater').onclick=()=>closeUnlock();
+  $('unlock').classList.add('show');
+}
+function showTired(c){
+  $('tfLetter').innerHTML=letterIcon(c,70); $('tfTitle').textContent=`« ${c} » est fatiguée !`;
+  const btn=[...document.querySelectorAll('#letters .lt')].find(b=>b.classList.contains('sel')); if(btn) btn.classList.add('droop');
+  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); const now=AC.currentTime+0.02, o=AC.createOscillator(), g=AC.createGain(); o.type='sine';
+    o.frequency.setValueAtTime(520,now); o.frequency.exponentialRampToValueAtTime(180,now+0.9); g.gain.setValueAtTime(0.0001,now); g.gain.linearRampToValueAtTime(0.16,now+0.1); g.gain.exponentialRampToValueAtTime(0.001,now+1);
+    o.connect(g); g.connect(AC.destination); o.start(now); o.stop(now+1.05); }catch(e){}
+  $('tiredFx').classList.add('show');
+  $('tfOk').onclick=()=>{ $('tiredFx').classList.remove('show'); renderStatus('tired'); setTimeout(nextPop,250); };
+}
+function closeUnlock(){ $('unlock').classList.remove('show'); setTimeout(nextPop,250); }
+let toastT=null;
+function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.remove('show'),2600); }
+function tinySound(i){
+  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume();
+    const now=AC.currentTime+0.01, o=AC.createOscillator(), g=AC.createGain(); o.type='triangle';
+    o.frequency.setValueAtTime(660*Math.pow(1.26,i),now); o.frequency.exponentialRampToValueAtTime(1320*Math.pow(1.26,i),now+0.25);
+    g.gain.setValueAtTime(0.0001,now); g.gain.linearRampToValueAtTime(0.18,now+0.02); g.gain.exponentialRampToValueAtTime(0.001,now+0.35);
+    o.connect(g); g.connect(AC.destination); o.start(now); o.stop(now+0.4); }catch(e){}
+}
+// --- carte de toutes les lettres
+let mapTab=0; // 0 = niveau le plus haut de chaque lettre, sinon 1..4
+function renderMap(){
+  const tabs=$('mapTabs'); tabs.innerHTML='';
+  [[0,'⭐ Mon niveau'],[1,'✏️ 1'],[2,'📏 2'],[3,'🔴 3'],[4,'⬜ 4']].forEach(([k,t])=>{
+    const b=document.createElement('button'); b.textContent=t; if(k===mapTab) b.className='sel'; b.onclick=()=>{ mapTab=k; renderMap(); }; tabs.appendChild(b); });
+  const g=$('mapGrid'); g.innerHTML='';
+  order().forEach(c=>{
+    const open=isOpen(c), L= mapTab||maxLv(c), lvOpen= open && L<=maxLv(c), r=REC.recs[recKey(c,L)];
+    const cls= !lvOpen? 'tl' : !r? 't0' : r.score<75? 't1' : r.score<90? 't2' : 't3';
+    const b=document.createElement('button'); b.className='tile '+cls+(c===cur?' cur':'');
+    let h=`<span class="L">${letterIcon(c,58)}</span>`;
+    if(!open) h+='<span class="r">🔒</span>';
+    else if(!lvOpen) h+=`<span class="r">${LV[L].ic} 🔒</span>`;
+    else h+= r? `<span class="r">🏆 ${r.score}</span><span class="r n">${escH(r.name)}</span>` : '<span class="r">à prendre !</span>';
+    if(open){ const best=save.best[c]||0; h+=`<span class="s">${'⭐'.repeat(best)}</span>`;
+      h+='<span class="pp">'+[1,2,3,4].map(k=>`<i class="${k<=maxLv(c)?'on':''}"></i>`).join('')+'</span>';
+      if(PROG.bonus.includes(c)) h+='<span class="bn">✨</span>';
+      if(PROG.newL===c) h+='<span class="nw">Nouveau</span>'; else if(isTired(c)) h+='<span class="ti">🥱</span>'; }
+    b.innerHTML=h;
+    b.onclick=()=>{ if(!open){ wiggle(b); toast(lockMsg(c)); return; } if(!lvOpen){ wiggle(b); toast(`🔒 Niveau ${LV[L].ic} pas encore ouvert pour « ${c} »`); return; }
+      $('map').classList.remove('show'); selectLetter(c, L); };
+    g.appendChild(b);
+  });
+}
+$('mapBtn').onclick=()=>{ stopDemo(); renderMap(); $('map').classList.add('show'); };
+$('mapClose').onclick=()=>$('map').classList.remove('show');
+// --- tout remettre à 0 (réglages parents)
+$('resetAllBtn').onclick=()=>$('allConfirm').classList.add('show');
+$('allNo').onclick=()=>$('allConfirm').classList.remove('show');
+$('allYes').onclick=()=>{
+  save={coins:0,best:{}}; persist();
+  REC.recs={}; recPersist();
+  PROG=newProg(); PROG.open=Math.max(1,Math.min(PR.startOpen, order().length)); pickBonus(null); progPersist();
+  cur=order()[0]; curLv=1;
+  $('allConfirm').classList.remove('show'); $('parent').classList.remove('show');
+  resetTry(); toast('🔄 Tout est remis à 0');
+};
+
+
+// ======================= EFFETS DE TRAIT (essai, mode debug) =======================
+// Bouton en bas à gauche du tableau : normal → 🚂 rails → 🌈 arc-en-ciel → ✨ paillettes.
+// Bloc autonome : remplace drawKid par une version qui dessine l'effet choisi.
+const FX_LIST=[['none','✏️','Trait normal'],['rail','🚂','Rails + petit train'],['rainbow','🌈','Arc-en-ciel'],['glitter','✨','Paillettes']];
+let FX=(()=>{ try{ const v=localStorage.getItem('liee-jeu-fx'); return FX_LIST.some(f=>f[0]===v)? v : 'none'; }catch(e){ return 'none'; } })();
+const fxState={ t0:performance.now(), raf:null, rainbow:[], glitter:[], train:null, idleT:null, smoke:[] };
+const drawKidPlain=drawKid;
+function fxSmooth(s){ // points lissés et rééchantillonnés d'un trait
+  const P=resample(s.map(q=>[q[0],q[1]]), U()*0.008);
+  if(P.length<3) return P;
+  let Q=P; for(let it=0;it<3;it++) Q=Q.map((p,i)=> i===0||i===Q.length-1? p : [(Q[i-1][0]+2*p[0]+Q[i+1][0])/4,(Q[i-1][1]+2*p[1]+Q[i+1][1])/4]);
+  return Q;
+}
+function fxD(P){ return 'M'+P.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' L'); }
+function fxOffset(P, o){ return P.map((p,i)=>{ const a=P[Math.max(0,i-1)], b=P[Math.min(P.length-1,i+1)]; let dx=b[0]-a[0], dy=b[1]-a[1]; const L=Math.hypot(dx,dy)||1; return [p[0]-dy/L*o, p[1]+dx/L*o]; }); }
+function fxCum(P){ const c=[0]; for(let i=1;i<P.length;i++) c.push(c[i-1]+dist(P[i],P[i-1])); return c; }
+function fxRnd(a,b){ let h=(a*374761393+b*668265263)|0; h=(h^(h>>>13))*1274126177; h^=h>>>16; return ((h>>>0)%100000)/100000; }
+drawKid=function(colorFn){
+  const g=$('kid'); if(!g) return;
+  fxState.rainbow=[]; fxState.glitter=[];
+  if(FX==='none'){ drawKidPlain(colorFn); fxReattachTrain(); return; }
+  g.innerHTML='';
+  const sw=SW(), kw=sw*PR.kidW;
+  kid.forEach((s,si)=>{
+    if(s.length===1){ el('circle',{cx:s[0][0],cy:s[0][1],r:kw,fill: FX==='rail'?'#6b7280': FX==='rainbow'?'#ef4444':'#f2b705'},g); return; }
+    const P=fxSmooth(s); if(P.length<2) return;
+    const d=fxD(P);
+    if(FX==='rail'){
+      const ga=kw*0.95; // demi-écartement
+      el('path',{d,fill:'none',stroke:'#e7dcc6','stroke-width':ga*3.4,'stroke-linecap':'round','stroke-linejoin':'round'},g); // ballast
+      el('path',{d,fill:'none',stroke:'#8b5a2b','stroke-width':ga*2.8,'stroke-dasharray':`${ga*0.6} ${ga*0.85}`,'stroke-linejoin':'round'},g); // traverses
+      [-1,1].forEach(k=>{ const R=fxD(fxOffset(P,k*ga));
+        el('path',{d:R,fill:'none',stroke:'#4b5563','stroke-width':ga*0.42,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+        el('path',{d:R,fill:'none',stroke:'#d1d5db','stroke-width':ga*0.14,'stroke-linecap':'round','stroke-linejoin':'round'},g); });
+    } else if(FX==='rainbow'){
+      const c=fxCum(P);
+      for(let i=1;i<P.length;i++){ const ln=el('line',{x1:P[i-1][0],y1:P[i-1][1],x2:P[i][0],y2:P[i][1],'stroke-width':kw*1.15,'stroke-linecap':'round'},g); fxState.rainbow.push([ln,c[i]]); }
+    } else if(FX==='glitter'){
+      el('path',{d,fill:'none',stroke:'#e9a800','stroke-width':kw*1.25,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+      el('path',{d,fill:'none',stroke:'#ffe27a','stroke-width':kw*0.6,'stroke-linecap':'round','stroke-linejoin':'round'},g);
+      const cols=['#fff','#fff7c2','#ff9ad5','#a5f3fc','#fde047','#c4b5fd'];
+      for(let i=0;i<P.length;i++){
+        for(let k=0;k<2;k++){ const r=fxRnd(si*7919+i,k); if(r>0.55) continue;
+          const a=fxRnd(i,si*31+k)*6.283, o=fxRnd(i*3+k,si)*kw*0.75;
+          const x=P[i][0]+Math.cos(a)*o, y=P[i][1]+Math.sin(a)*o;
+          const dot=el('circle',{cx:x,cy:y,r:kw*(0.07+0.12*fxRnd(i,k+5)),fill:cols[Math.floor(fxRnd(si,i*5+k)*cols.length)]},g);
+          fxState.glitter.push([dot,fxRnd(i,k+9)*6.283,0]); }
+        if(fxRnd(si*13+i,77)<0.06){ // grandes étoiles scintillantes
+          const s=kw*(0.9+0.7*fxRnd(i,78)), x=P[i][0]+(fxRnd(i,79)-0.5)*kw, y=P[i][1]+(fxRnd(i,80)-0.5)*kw;
+          const st=el('path',{d:`M0,${-s} Q0,0 ${s},0 Q0,0 0,${s} Q0,0 ${-s},0 Q0,0 0,${-s}Z`,fill:'#fff',stroke:'#fde047','stroke-width':s*0.08,transform:`translate(${x},${y})`},g);
+          st._xy=[x,y]; fxState.glitter.push([st,fxRnd(i,81)*6.283,1]); }
+      }
+    }
+  });
+  fxReattachTrain();
+  fxKick();
+};
+// ---- boucle d'animation (arc-en-ciel qui défile, paillettes qui scintillent, train, fumée)
+function fxKick(){ if(!fxState.raf) fxState.raf=requestAnimationFrame(fxLoop); }
+function fxLoop(now){
+  fxState.raf=null; const t=(now-fxState.t0)/1000, u=U();
+  let busy=false;
+  if(FX==='rainbow' && fxState.rainbow.length){ busy=true;
+    for(const [ln,c] of fxState.rainbow){ if(!ln.isConnected) continue; ln.setAttribute('stroke',`hsl(${((c/(u*0.9))*360 - t*120)%360},95%,55%)`); } }
+  if(FX==='glitter' && fxState.glitter.length){ busy=true;
+    for(const [e,ph,big] of fxState.glitter){ if(!e.isConnected) continue; const v=0.5+0.5*Math.sin(t*(big?3:5)+ph);
+      if(big){ const sc=0.25+0.75*v*v; e.setAttribute('transform',`translate(${e._xy[0]},${e._xy[1]}) scale(${sc}) rotate(${t*40%360})`); e.setAttribute('opacity',0.3+0.7*v); }
+      else e.setAttribute('opacity',0.35+0.65*v); } }
+  if(fxState.train && !fxState.train.done){ busy=true; fxTrainStep(now); }
+  if(fxState.smoke.length){ busy=true; fxSmokeStep(now); }
+  if(busy) fxKick();
+}
+// ---- le petit train
+function fxBuildCar(g, c, loco, col){
+  const w=c, h=c*0.42;
+  if(loco){
+    el('rect',{x:-w*0.5,y:-h*0.95,width:w*0.62,height:h*0.75,rx:h*0.3,fill:'#dc2626'},g);              // chaudière
+    el('rect',{x:w*0.08,y:-h*1.45,width:w*0.4,height:h*1.25,rx:h*0.12,fill:'#1d4ed8'},g);             // cabine
+    el('rect',{x:w*0.04,y:-h*1.6,width:w*0.48,height:h*0.2,rx:h*0.08,fill:'#111827'},g);              // toit
+    el('rect',{x:w*0.17,y:-h*1.3,width:w*0.22,height:h*0.4,rx:h*0.06,fill:'#bfdbfe'},g);              // fenêtre
+    el('rect',{x:-w*0.38,y:-h*1.45,width:w*0.13,height:h*0.55,fill:'#111827'},g);                     // cheminée
+    el('path',{d:`M${w*-0.5},${-h*0.2} L${w*-0.64},${h*0.05} L${w*-0.5},${h*0.05}Z`,fill:'#f59e0b'},g);
+    el('rect',{x:-w*0.55,y:-h*0.25,width:w*1.05,height:h*0.22,fill:'#111827'},g);
+    [[-0.3,0.2],[0.25,0.28]].forEach(([x,r])=>{ el('circle',{cx:w*x,cy:0,r:h*r*1.4,fill:'#111827'},g); el('circle',{cx:w*x,cy:0,r:h*r*0.6,fill:'#facc15'},g); });
+  } else {
+    el('rect',{x:-w*0.45,y:-h*1.05,width:w*0.9,height:h*0.9,rx:h*0.18,fill:col},g);
+    el('rect',{x:-w*0.36,y:-h*0.9,width:w*0.72,height:h*0.3,rx:h*0.08,fill:'#fff','fill-opacity':0.45},g);
+    [-0.25,0.25].forEach(x=>{ el('circle',{cx:w*x,cy:0,r:h*0.28,fill:'#111827'},g); el('circle',{cx:w*x,cy:0,r:h*0.11,fill:'#e5e7eb'},g); });
+  }
+}
+function fxStartTrain(){
+  fxStopTrain(); if(FX!=='rail') return;
+  const paths=kid.filter(s=>s.length>1).map(fxSmooth).filter(P=>P.length>2).map(P=>({P,c:fxCum(P)}));
+  if(!paths.length) return;
+  const sw=SW(), kw=sw*PR.kidW, c=Math.max(kw*3.2, sw*7);
+  const g=el('g',{class:'fxTrain'},board), cars=[];
+  [['#16a34a',0],['#f59e0b',0],['#db2777',0]].forEach((x,i)=>{ const cg=el('g',{opacity:0},g); const inner=el('g',{},cg); fxBuildCar(inner,c,i===0,x[0]); cars.push({g:cg,inner}); });
+  // locomotive devant : dessinée en dernier
+  g.appendChild(cars[0].g);
+  fxState.train={g,cars,paths,idx:0,s:0,last:null,gap:c*1.05,speed:U()*0.55,wait:0.2,c,lastPuff:0};
+  fxKick();
+}
+function fxStopTrain(){ if(fxState.train){ fxState.train.g.remove(); fxState.train=null; } }
+function fxReattachTrain(){ const T=fxState.train; if(T) board.appendChild(T.g); }
+function fxPosAt(p, s){ const P=p.P, c=p.c; s=Math.max(0,Math.min(c[c.length-1],s));
+  let lo=0, hi=c.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(c[m]<=s) lo=m; else hi=m; }
+  const k=(s-c[lo])/((c[hi]-c[lo])||1), x=P[lo][0]+(P[hi][0]-P[lo][0])*k, y=P[lo][1]+(P[hi][1]-P[lo][1])*k;
+  const a=P[Math.max(0,lo-3)], b=P[Math.min(P.length-1,hi+3)];
+  return [x,y,Math.atan2(b[1]-a[1],b[0]-a[0])]; }
+function fxTrainStep(now){
+  const T=fxState.train;
+  const dt=T.last===null?0:Math.min(0.05,(now-T.last)/1000); T.last=now;
+  const p=T.paths[T.idx], L=p.c[p.c.length-1];
+  if(T.wait>0) T.wait-=dt; else T.s+=T.speed*dt;
+  const parkEnd= T.idx===T.paths.length-1;
+  if(T.s> L + (parkEnd?0:T.gap*3)){ if(!parkEnd){ T.idx++; T.s=0; T.wait=0.35; return; } }
+  const head=Math.min(T.s, L+(parkEnd?0:T.gap*3));
+  T.cars.forEach((car,i)=>{
+    const s=head-i*T.gap;
+    if(s<0 || s>L){ car.g.setAttribute('opacity',0); return; }
+    const [x,y,a]=fxPosAt(p,s), flip=Math.cos(a)<0?-1:1;
+    car.g.setAttribute('opacity',1);
+    car.g.setAttribute('transform',`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(a*180/Math.PI).toFixed(1)})`);
+    car.inner.setAttribute('transform',`scale(${-1},${flip})`);  // dessin orienté vers -x : on le retourne pour avancer vers +x
+    if(i===0 && head<L && now-T.lastPuff>140){ T.lastPuff=now;   // fumée depuis la cheminée
+      const ox=0.31*T.c, oy=-0.42*1.5*T.c*flip, ca=Math.cos(a), sa=Math.sin(a);
+      fxPuff(x+ox*ca-oy*sa, y+ox*sa+oy*ca); }
+  });
+  if(parkEnd && T.s>=L && !T.done){ T.done=true; if(navigator.vibrate) navigator.vibrate([30,60,30]); }
+}
+function fxPuff(x,y){ const c=el('circle',{cx:x,cy:y,r:SW()*1.2,fill:'#e5e7eb',opacity:0.85,'pointer-events':'none'},board); fxState.smoke.push({c,x,y,t0:performance.now(),dx:(Math.random()-0.5)*SW()*3}); }
+function fxSmokeStep(now){ const sw=SW(); fxState.smoke=fxState.smoke.filter(p=>{ const k=(now-p.t0)/1200; if(k>=1||!p.c.isConnected){ p.c.remove(); return false; }
+  p.c.setAttribute('cy',p.y-k*sw*9); p.c.setAttribute('cx',p.x+p.dx*k); p.c.setAttribute('r',sw*(1.2+3*k)); p.c.setAttribute('opacity',0.85*(1-k)); return true; }); }
+// le train part quand le doigt est levé depuis un moment (tracé fini)
+board.addEventListener('pointerdown',()=>{ clearTimeout(fxState.idleT); if(FX==='rail') fxStopTrain(); });
+board.addEventListener('pointerup',()=>{ clearTimeout(fxState.idleT); if(FX==='rail' && !lastR) fxState.idleT=setTimeout(fxStartTrain, 900); });
+$('clearBtn').addEventListener('click',()=>{ clearTimeout(fxState.idleT); fxStopTrain(); });
+// ---- bouton
+(function(){
+  const b=document.createElement('button'); b.id='fxBtn'; b.title='Effets de trait (essai)';
+  const upd=()=>{ const f=FX_LIST.find(x=>x[0]===FX); b.innerHTML=`<span>${f[1]}</span><small>debug</small>`; };
+  b.onclick=()=>{ const i=FX_LIST.findIndex(x=>x[0]===FX); FX=FX_LIST[(i+1)%FX_LIST.length][0]; try{ localStorage.setItem('liee-jeu-fx',FX); }catch(e){}
+    upd(); toast(FX_LIST.find(x=>x[0]===FX)[1]+' '+FX_LIST.find(x=>x[0]===FX)[2]); fxStopTrain(); clearTimeout(fxState.idleT);
+    if(lastR) drawDiag(lastR); else drawKid();
+    if(FX==='rail' && kid.length && !drawingStroke) fxStartTrain(); };
+  upd(); $('stage').appendChild(b);
+})();
+// ======================= fin effets de trait =======================
+
+initProgress();
+render();
+</script>
+</body>
+</html>
