@@ -453,7 +453,8 @@ function render(){
   const u=U(), sw=SW(), xh=XH();
   const gl=el('g',{},board);
   const V=levelView(curLv), T=lastR&&lastR.T;
-  if(V.lines) [ -xh*2, -xh, 0, xh*0.75 ].forEach(y=>el('line',{x1:vb[0],x2:vb[0]+vb[2],y1:y,y2:y,stroke:y===0?'#f87171':'#93c5fd','stroke-width':sw*PR.lineW*(y===0?1.5:1)},gl));
+  // niveau 3 : seulement la ligne rouge (ligne de base)
+  if(V.lines || V.baseOnly) (V.lines? [ -xh*2, -xh, 0, xh*0.75 ] : [0]).forEach(y=>el('line',{x1:vb[0],x2:vb[0]+vb[2],y1:y,y2:y,stroke:y===0?'#f87171':'#93c5fd','stroke-width':sw*PR.lineW*(y===0?1.5:1)},gl));
   const M=model(cur), helpOn=!(lastR && PR.diagHideHelp);
   const gm=el('g',{id:'model'},board);
   // niveaux 2 à 4 : après « Valider », le modèle réapparaît en fantôme, recalé sur le tracé de l'enfant
@@ -494,7 +495,7 @@ function renderStatus(pop){
 function levelView(L){
   if(L===1) return {lines:PR.lines, band:PR.band, dots:PR.dots, arrows:PR.arrows, nums:PR.nums, diamonds:PR.diamonds, start:PR.start, firstOnly:false};
   if(L===2) return {lines:true, band:false, dots:false, arrows:false, nums:PR.nums, diamonds:false, start:true, firstOnly:true};
-  if(L===3) return {lines:false, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:true, firstOnly:true};
+  if(L===3) return {lines:false, baseOnly:true, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:true, firstOnly:true};
   return {lines:false, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:false, firstOnly:true};
 }
 function drawGhost(M, g){
@@ -578,7 +579,7 @@ function demo(){
       line.setAttribute('d','M'+line._pts.map(q=>q.join(',')).join(' L'));
       pen.setAttribute('cx',it.pts[j][0]); pen.setAttribute('cy',it.pts[j][1]);
       if(j>=it.pts.length-1){ idx++; if(idx>=items.length){ demoHandle=null; setTimeout(()=>{ pen.remove(); },600);
-          if(curLv>1){ const tok=++demoTok; setTimeout(()=>{ if(tok!==demoTok) return; [...fx.children].forEach(n=>n.animate([{opacity:1},{opacity:0}],{duration:700,fill:'forwards'})); setTimeout(()=>{ if(tok===demoTok && !demoHandle) fx.innerHTML=''; },750); },700); }
+          { const tok=++demoTok; setTimeout(()=>{ if(tok!==demoTok) return; [...fx.children].forEach(n=>n.animate([{opacity:1},{opacity:0}],{duration:700,fill:'forwards'})); setTimeout(()=>{ if(tok===demoTok && !demoHandle) fx.innerHTML=''; },750); },1000); } // la démo s'efface seule après 1 s
           return; }
         wait= items[idx].lift? 0.3 : 0.12; }
     }
@@ -630,7 +631,9 @@ function scoreAttempt(c, strokesKid, L){
   // même s'il « recouvre » la lettre : ces deux critères servent aussi de verrou.
   // 6) Fluidité : (a) tremblements = virages en trop par rapport au modèle, (b) hésitations = arrêts en plein trait
   const turnPerLen=(pts)=>{ const Q=resample(pts, u*0.04); let T=0, L=0; for(let k=2;k<Q.length;k++){ const a=Math.atan2(Q[k-1][1]-Q[k-2][1],Q[k-1][0]-Q[k-2][0]), b=Math.atan2(Q[k][1]-Q[k-1][1],Q[k][0]-Q[k-1][0]); let d=Math.abs(b-a); if(d>Math.PI) d=2*Math.PI-d; T+=d; } for(let k=1;k<Q.length;k++) L+=dist(Q[k],Q[k-1]); return {T,L}; };
-  const refTL=M.strokes.flatMap(S=>S.steps.map(st=>turnPerLen(stepPoints(st,h)))).reduce((a,b)=>({T:a.T+b.T,L:a.L+b.L}),{T:0,L:0});
+  // Modèle mesuré trait par trait (étapes enchaînées) : les angles vifs (r, i, u, m…) comptent dans le modèle
+  // comme dans le tracé de l'enfant, sinon ils passaient pour des tremblements.
+  const refTL=M.strokes.map(S=>{ let P=[]; S.steps.forEach(st=>{ const q=stepPoints(st,h); P=P.length? P.concat(q.slice(1)) : q; }); return turnPerLen(P); }).reduce((a,b)=>({T:a.T+b.T,L:a.L+b.L}),{T:0,L:0});
   const kidTL=strokesKid.filter(s=>s.length>2).map(s=>turnPerLen(s.map(q=>[q[0],q[1]]))).reduce((a,b)=>({T:a.T+b.T,L:a.L+b.L}),{T:0,L:0});
   const refTPL=refTL.T/Math.max(1,refTL.L), kidTPL=kidTL.T/Math.max(1,kidTL.L);
   const wiggleExcess=Math.max(0,(kidTPL-refTPL)/Math.max(1e-6,refTPL));
