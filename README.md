@@ -12,14 +12,15 @@ Le jeu est une seule page HTML, sans serveur. Il s'installe sur le téléphone c
 |---|---|
 | `src/game.src.html` | Source du jeu (contient le marqueur `/*DATA*/`) |
 | `data/liee-lettres-N.json` | Tracés des lettres exportés depuis l'annotateur (le plus grand N est utilisé) |
+| `fonts/NEFRTypoLibre-Regular.otf` | Police NE FR Typo Libre (rpn.ch), source des tracés de l'annotateur |
 | `src/sw.template.js` | Service worker (hors ligne), la version est ajoutée au build |
 | `build.py` | Construit `public/` |
 | `tools/make_icons.py` | Regénère les icônes à partir du tracé du « l » (demande Pillow) |
 | `public/` | Le site publié tel quel (index.html, manifest, sw.js, icônes) |
 | `.github/workflows/pages.yml` | Publie `public/` sur GitHub Pages à chaque push sur `main` |
 
-La police NE FR Typo Libre n'est pas nécessaire au jeu : les lettres sont stockées
-comme des courbes dans les données.
+Le jeu publié n'a pas besoin de la police : les lettres sont stockées comme des courbes
+dans les données. Elle est gardée dans `fonts/` pour l'annotateur.
 
 ## Mettre à jour le jeu
 
@@ -31,12 +32,13 @@ git add -A && git commit -m "…" && git push
 
 `public/` est committé : la publication ne fait que copier ce dossier.
 
-## Publier sur GitHub Pages (une seule fois)
+## Publier
 
-1. Créer un repo sur GitHub (vide, sans README), puis :
-   `git remote add origin git@github.com:<compte>/lettres-liees.git && git push -u origin main`
-2. Dans le repo : Settings > Pages > Build and deployment > Source : **GitHub Actions**.
-3. Le jeu est publié sur `https://<compte>.github.io/lettres-liees/`.
+Chaque commit contient un `public/` régénéré par `build.py`. Pour mettre le jeu en ligne,
+il suffit de copier le contenu de `public/` sur l'hébergement (GitLab Pages, GitHub Pages…).
+
+Avec GitHub Pages, le workflow `.github/workflows/pages.yml` publie `public/` à chaque push
+sur `main` (Settings > Pages > Source : GitHub Actions).
 
 ## Installer sur Android
 

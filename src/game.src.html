@@ -364,16 +364,18 @@ const PARAM_SCHEMA=[
   ['l2Scale','Niv. 2 : écart de taille permis (0.25 = ±25 %)','n',0,0.8,0.05], ['l2Move','Niv. 2 : décalage permis (× hauteur du a)','n',0,2,0.05],
   ['l34Scale','Niv. 3-4 : taille permise (2 = de ½ à ×2)','n',1.2,4,0.1],
 ];
-const PARAM_DEFAULTS={ scoreV:2, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
-  start:true, startR:2.2, pulse:true, diamonds:true, diamondS:1.6, nums:true, badgeR:3.6, badgeOff:6.5,
+const PARAM_DEFAULTS={ scoreV:2, defV:3, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
+  start:true, startR:2.2, pulse:true, diamonds:true, diamondS:1.6, nums:true, badgeR:2, badgeOff:4,
   arrows:true, arrowS:2.4, arrowW:1.0, arrowMax:2, arrowOp:0.7, kidW:2.4,
-  diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:false, margin:0.05,
+  diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:true, margin:0.05,
   tol:1.0, sev:1.0, star1:50, star2:75, star3:90, debug:false,
-  winScore:75, winCount:3, startOpen:2, allOpen:false, bonusN:2, bonusX:2, tiredN:3, l2Scale:0.25, l2Move:0.4, l34Scale:2 };
+  winScore:75, winCount:3, startOpen:2, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l2Scale:0.25, l2Move:0.4, l34Scale:2 };
 let PR={...PARAM_DEFAULTS}; try{ const sp=JSON.parse(localStorage.getItem('liee-jeu-params'))||{};
   // Barème v2 (recalibrage déc. 2026) : on oublie l'ancien exposant et les anciens seuils d'étoiles enregistrés.
   if(sp.scoreV!==2){ delete sp.curve; delete sp.star1; delete sp.star2; delete sp.star3; }
-  Object.assign(PR, sp); delete PR.curve; PR.scoreV=2; }catch(e){}
+  // Défauts v3 (19.12 soir) : nouvelles valeurs pour la lettre fatiguée, les pastilles et les repères au diagnostic.
+  if(!(sp.defV>=3)){ ['tiredN','badgeR','badgeOff','diagHideHelp'].forEach(k=>delete sp[k]); }
+  Object.assign(PR, sp); delete PR.curve; PR.scoreV=2; PR.defV=3; }catch(e){}
 function saveParams(){ try{ localStorage.setItem('liee-jeu-params', JSON.stringify(PR)); }catch(e){} }
 
 // ======================= Géométrie =======================
@@ -556,7 +558,7 @@ function demo(){
   const items=[]; M.strokes.forEach((S,si)=>S.steps.forEach((st,k)=>items.push({pts:stepPoints(st,u*0.006), lift:k===0})));
   const pen=el('circle',{r:sw*5,fill:'#f582ae',stroke:'#fff','stroke-width':sw*1.4,opacity:0},fx);
   let idx=0, j=0, t0=null, wait=0.5, line=null;
-  const speed=u*0.45; // unités/s
+  const speed=u*0.9; // unités/s (×2 le 19.12 : Henri trouvait la démo lente)
   function f(ts){
     if(t0===null) t0=ts; const dt=(ts-t0)/1000; t0=ts;
     const it=items[idx];
@@ -570,7 +572,7 @@ function demo(){
       if(j>=it.pts.length-1){ idx++; if(idx>=items.length){ demoHandle=null; setTimeout(()=>{ pen.remove(); },600);
           if(curLv>1){ const tok=++demoTok; setTimeout(()=>{ if(tok!==demoTok) return; [...fx.children].forEach(n=>n.animate([{opacity:1},{opacity:0}],{duration:700,fill:'forwards'})); setTimeout(()=>{ if(tok===demoTok && !demoHandle) fx.innerHTML=''; },750); },700); }
           return; }
-        wait= items[idx].lift? 0.5 : 0.25; }
+        wait= items[idx].lift? 0.3 : 0.12; }
     }
     demoHandle=requestAnimationFrame(f);
   }
@@ -970,6 +972,8 @@ function progressAfter(c, L, total, st){
     if(PROG.wins[k]>=PR.winCount && !PR.allOpen){
       if(L<4 && maxLv(c)===L){ PROG.lv[c]=L+1; PROG.fresh[c]=L+1; events.push({type:'lv', c, L:L+1}); }
       if(L===1 && c===lastOpen() && PROG.open<order().length){ PROG.open++; PROG.newL=lastOpen(); events.push({type:'letter', c:PROG.newL}); }
+      // Un déblocage remet à zéro la série : la lettre n'est pas fatiguée au moment où le niveau suivant s'ouvre.
+      if(events.length) PROG.streak={c, n:0};
     }
   }
   if(st>=1 && PROG.bonus.includes(c)) PROG.bonus=PROG.bonus.filter(x=>x!==c);
