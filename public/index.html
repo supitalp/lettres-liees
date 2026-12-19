@@ -207,9 +207,10 @@
   #map .legend i{width:14px;height:14px;border-radius:4px;border:2px solid;display:inline-block}
   #recConfirm .danger{background:#ef4444;color:#fff;border-color:#ef4444;font-weight:700}
   .linkbtn{background:none!important;border:none!important;color:#9a8f80;font-size:12px!important;text-decoration:underline;padding:4px!important}
-  #fxBtn{position:absolute;left:10px;bottom:10px;z-index:6;width:52px;height:52px;border-radius:16px;border:3px dashed #c4b5fd;background:#faf5ff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1;box-shadow:0 3px 0 #e9d5ff}
+  #fxBtn{position:absolute;left:10px;bottom:10px;z-index:6;width:52px;height:52px;border-radius:16px;border:3px solid #c4b5fd;background:#faf5ff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;line-height:1;box-shadow:0 3px 0 #e9d5ff}
   #fxBtn span{font-size:24px}
-  #fxBtn small{font:700 9px ui-monospace,Menlo,monospace;color:#7c3aed;margin-top:2px}
+  #fxOk{margin-left:26px}
+  #fxCfg{border-top:1px solid #eee;margin-top:12px;padding-top:4px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -1125,11 +1126,15 @@ $('allYes').onclick=()=>{
 };
 
 
-// ======================= EFFETS DE TRAIT (essai, mode debug) =======================
-// Bouton en bas à gauche du tableau : normal → 🚂 rails → 🌈 arc-en-ciel → ✨ paillettes.
+// ======================= EFFETS DE TRAIT =======================
+// Cachés par défaut : à activer dans ⚙︎ (réglages parents), effet par effet.
+// Bouton en bas à gauche du tableau : normal → effets cochés (🚂 rails, 🌈 arc-en-ciel, ✨ paillettes).
 // Bloc autonome : remplace drawKid par une version qui dessine l'effet choisi.
 const FX_LIST=[['none','✏️','Trait normal'],['rail','🚂','Rails + petit train'],['rainbow','🌈','Arc-en-ciel'],['glitter','✨','Paillettes']];
-let FX=(()=>{ try{ const v=localStorage.getItem('liee-jeu-fx'); return FX_LIST.some(f=>f[0]===v)? v : 'none'; }catch(e){ return 'none'; } })();
+// Réglages parents : effets cachés par défaut ; on, puis choix des effets disponibles.
+let FXCFG=(()=>{ try{ const c=JSON.parse(localStorage.getItem('liee-jeu-fx-cfg')); if(c&&typeof c==='object') return {on:!!c.on, ok:c.ok||{}}; }catch(e){} return {on:false, ok:{}}; })();
+function fxAvail(){ return FX_LIST.filter(f=>f[0]==='none' || (FXCFG.on && FXCFG.ok[f[0]])); }
+let FX=(()=>{ try{ const v=localStorage.getItem('liee-jeu-fx'); return fxAvail().some(f=>f[0]===v)? v : 'none'; }catch(e){ return 'none'; } })();
 const fxState={ t0:performance.now(), raf:null, rainbow:[], glitter:[], train:null, idleT:null, smoke:[] };
 const drawKidPlain=drawKid;
 function fxSmooth(s){ // points lissés et rééchantillonnés d'un trait
@@ -1232,8 +1237,8 @@ function fxReattachTrain(){ const T=fxState.train; if(T) board.appendChild(T.g);
 function fxPosAt(p, s){ const P=p.P, c=p.c; s=Math.max(0,Math.min(c[c.length-1],s));
   let lo=0, hi=c.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(c[m]<=s) lo=m; else hi=m; }
   const k=(s-c[lo])/((c[hi]-c[lo])||1), x=P[lo][0]+(P[hi][0]-P[lo][0])*k, y=P[lo][1]+(P[hi][1]-P[lo][1])*k;
-  const a=P[Math.max(0,lo-3)], b=P[Math.min(P.length-1,hi+3)];
-  return [x,y,Math.atan2(b[1]-a[1],b[0]-a[0])]; }
+  return [x,y]; }
+function fxAngleAt(p, s, w){ const a=fxPosAt(p,s-w), b=fxPosAt(p,s+w); return Math.atan2(b[1]-a[1],b[0]-a[0]); } // tangente lissée sur ±w
 function fxTrainStep(now){
   const T=fxState.train;
   const dt=T.last===null?0:Math.min(0.05,(now-T.last)/1000); T.last=now;
@@ -1245,7 +1250,10 @@ function fxTrainStep(now){
   T.cars.forEach((car,i)=>{
     const s=head-i*T.gap;
     if(s<0 || s>L){ car.g.setAttribute('opacity',0); return; }
-    const [x,y,a]=fxPosAt(p,s), flip=Math.cos(a)<0?-1:1;
+    const [x,y]=fxPosAt(p,s), a0=fxAngleAt(p,s,T.c*0.45), flip=1;
+    // angle continu (pas de saut de 360°) + léger amortissement : le wagon suit la courbe sans à-coups
+    let a=a0; if(car.a!=null && car.idx===T.idx){ let d=a0-car.a; d-=Math.round(d/(2*Math.PI))*2*Math.PI; a=car.a+d*Math.min(1,dt*14); }
+    car.a=a; car.idx=T.idx;
     car.g.setAttribute('opacity',1);
     car.g.setAttribute('transform',`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(a*180/Math.PI).toFixed(1)})`);
     car.inner.setAttribute('transform',`scale(${-1},${flip})`);  // dessin orienté vers -x : on le retourne pour avancer vers +x
@@ -1262,15 +1270,31 @@ function fxSmokeStep(now){ const sw=SW(); fxState.smoke=fxState.smoke.filter(p=>
 board.addEventListener('pointerdown',()=>{ clearTimeout(fxState.idleT); if(FX==='rail') fxStopTrain(); });
 board.addEventListener('pointerup',()=>{ clearTimeout(fxState.idleT); if(FX==='rail' && !lastR) fxState.idleT=setTimeout(fxStartTrain, 900); });
 $('clearBtn').addEventListener('click',()=>{ clearTimeout(fxState.idleT); fxStopTrain(); });
-// ---- bouton
+// ---- bouton (visible seulement si activé dans ⚙︎ et au moins un effet coché)
+function fxApply(){ fxStopTrain(); clearTimeout(fxState.idleT);
+  if(lastR) drawDiag(lastR); else drawKid();
+  if(FX==='rail' && kid.length && !drawingStroke) fxStartTrain(); }
+function fxSetFx(v){ FX=v; try{ localStorage.setItem('liee-jeu-fx',FX); }catch(e){} fxBtnUpd(); fxApply(); }
+function fxBtnUpd(){ const b=$('fxBtn'); if(!b) return; const f=FX_LIST.find(x=>x[0]===FX);
+  b.innerHTML=`<span>${f[1]}</span>`; b.style.display= fxAvail().length>1? 'flex' : 'none'; }
 (function(){
-  const b=document.createElement('button'); b.id='fxBtn'; b.title='Effets de trait (essai)';
-  const upd=()=>{ const f=FX_LIST.find(x=>x[0]===FX); b.innerHTML=`<span>${f[1]}</span><small>debug</small>`; };
-  b.onclick=()=>{ const i=FX_LIST.findIndex(x=>x[0]===FX); FX=FX_LIST[(i+1)%FX_LIST.length][0]; try{ localStorage.setItem('liee-jeu-fx',FX); }catch(e){}
-    upd(); toast(FX_LIST.find(x=>x[0]===FX)[1]+' '+FX_LIST.find(x=>x[0]===FX)[2]); fxStopTrain(); clearTimeout(fxState.idleT);
-    if(lastR) drawDiag(lastR); else drawKid();
-    if(FX==='rail' && kid.length && !drawingStroke) fxStartTrain(); };
-  upd(); $('stage').appendChild(b);
+  const b=document.createElement('button'); b.id='fxBtn'; b.title='Effets de trait';
+  b.onclick=()=>{ const A=fxAvail(), i=A.findIndex(x=>x[0]===FX), n=A[(i+1)%A.length]; fxSetFx(n[0]); toast(n[1]+' '+n[2]); };
+  $('stage').appendChild(b); fxBtnUpd();
+  // section dans les réglages parents
+  const box=$('parent').querySelector('.box'), anchor=$('resetAllBtn').parentNode;
+  const sec=document.createElement('div'); sec.id='fxCfg';
+  sec.innerHTML=`<label><input type="checkbox" id="fxOn"> <b>Activer les effets de trait</b></label><div id="fxOk">`+
+    FX_LIST.filter(f=>f[0]!=='none').map(f=>`<label><input type="checkbox" data-fx="${f[0]}"> ${f[1]} ${f[2]}</label>`).join('')+`</div>`;
+  box.insertBefore(sec, anchor);
+  const on=$('fxOn'), ok=$('fxOk');
+  const sync=()=>{ on.checked=FXCFG.on; ok.style.display=FXCFG.on?'block':'none';
+    ok.querySelectorAll('input').forEach(i=>i.checked=!!FXCFG.ok[i.dataset.fx]); };
+  const changed=()=>{ try{ localStorage.setItem('liee-jeu-fx-cfg',JSON.stringify(FXCFG)); }catch(e){}
+    sync(); if(!fxAvail().some(f=>f[0]===FX)) fxSetFx('none'); else fxBtnUpd(); };
+  on.onchange=()=>{ FXCFG.on=on.checked; changed(); };
+  ok.querySelectorAll('input').forEach(i=>i.onchange=()=>{ FXCFG.ok[i.dataset.fx]=i.checked; changed(); });
+  sync();
 })();
 // ======================= fin effets de trait =======================
 
