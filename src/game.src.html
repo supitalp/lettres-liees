@@ -185,6 +185,9 @@
   #map .mh button{font-size:20px;font-weight:800;border:none;border-radius:14px;padding:8px 14px;background:#f3d2c1;color:var(--ink)}
   #map .tabs{display:flex;gap:6px;padding:4px 12px 8px;overflow-x:auto}
   #map .tabs button{font-size:16px;padding:6px 10px;border-radius:12px;border:3px solid #e8dfcf;background:#fff;font-weight:800;white-space:nowrap;color:var(--ink)}
+  #map .fh{grid-column:1/-1;font-size:17px;font-weight:900;color:#5b21b6;margin:6px 0 -4px} #map .fh.lock{color:#9a8f80}
+  .fsep{flex:0 0 3px;align-self:stretch;margin:6px 1px;border-radius:2px;background:#e8dfcf}
+  #unlock .fam{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;color:var(--ink)}
   #map .tabs button.sel{border-color:#7c3aed;background:#efe7ff}
   #map .grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:12px 10px;padding:10px 12px 12px;align-content:start}
   .tile{position:relative;border-radius:18px;border:3px solid #e8dfcf;background:#fff;height:108px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);box-shadow:0 4px 0 rgba(0,0,0,.08);padding:4px 2px}
@@ -357,7 +360,7 @@ const PARAM_SCHEMA=[
   ['debug','Afficher le détail du score','b'],
   ['Progression'],
   ['winScore','Points pour une « réussite »','n',40,99,1], ['winCount','Réussites pour débloquer','n',1,10,1],
-  ['startOpen','Lettres ouvertes au départ','n',1,20,1], ['allOpen','Tout débloquer (pour tester)','b'],
+  ['startFam','Familles ouvertes au départ','n',1,5,1], ['allOpen','Tout débloquer (pour tester)','b'],
   ['bonusN','Nombre de lettres ✨','n',0,5,1], ['bonusX','Multiplicateur ✨','n',1,5,0.5],
   ['tiredN','Essais de suite avant 🥱','n',2,10,1],
   ['Recalage (niveaux 2 à 4)'],
@@ -369,7 +372,7 @@ const PARAM_DEFAULTS={ scoreV:2, defV:3, lines:true, lineW:0.6, band:true, bandK
   arrows:true, arrowS:2.4, arrowW:1.0, arrowMax:2, arrowOp:0.7, kidW:2.4,
   diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:true, margin:0.05,
   tol:1.0, sev:1.0, star1:50, star2:75, star3:90, debug:false,
-  winScore:75, winCount:3, startOpen:2, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l2Scale:0.25, l2Move:0.4, l34Scale:2 };
+  winScore:75, winCount:3, startFam:1, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l2Scale:0.25, l2Move:0.4, l34Scale:2 };
 let PR={...PARAM_DEFAULTS}; try{ const sp=JSON.parse(localStorage.getItem('liee-jeu-params'))||{};
   // Barème v2 (recalibrage déc. 2026) : on oublie l'ancien exposant et les anciens seuils d'étoiles enregistrés.
   if(sp.scoreV!==2){ delete sp.curve; delete sp.star1; delete sp.star2; delete sp.star3; }
@@ -527,8 +530,9 @@ function drawKid(colorFn){
 }
 function renderLetters(){
   const box=$('letters'); box.innerHTML='';
-  Object.keys(DATA.glyphs).forEach(c=>{
+  order().forEach((c,i)=>{
     const open=isOpen(c);
+    if(i && famOf(c)!==famOf(order()[i-1])) box.insertAdjacentHTML('beforeend','<span class="fsep"></span>');
     const b=document.createElement('button'); b.className='lt'+(c===cur?' sel':'')+(open?'':' lock'); b.innerHTML=letterIcon(c,38);
     b.insertAdjacentHTML('beforeend', letterMarks(c, open));
     b.onclick=()=>{ if(!open){ wiggle(b); toast(lockMsg(c)); return; } selectLetter(c); }; box.appendChild(b);
@@ -923,23 +927,45 @@ $('recYes').onclick=()=>{ REC.recs={}; recPersist(); $('recConfirm').classList.r
 //   seen:{c:n° du dernier essai}, t, bonus:[c..], streak:{c,n}, newL, fresh:{c:L}, cur }
 const LV=[null,{ic:'✏️',name:'Pointillés',x:1},{ic:'📏',name:'Lignes',x:1.5},{ic:'🔴',name:'Point de départ',x:2},{ic:'⬜',name:'Page blanche',x:3}];
 const PROG_KEY='liee-jeu-prog';
-function newProg(){ return {v:1, open:0, lv:{}, wins:{}, seen:{}, t:0, bonus:[], streak:{c:null,n:0}, newL:null, fresh:{}, cur:null}; }
+function newProg(){ return {v:1, open:0, lv:{}, wins:{}, seen:{}, t:0, bonus:[], streak:{c:null,n:0}, newL:null, newF:[], fam:0, keep:[], fresh:{}, cur:null}; }
 let PROG=newProg(); try{ const p=JSON.parse(localStorage.getItem(PROG_KEY)); if(p&&p.v===1) PROG=Object.assign(newProg(),p); }catch(e){}
 function progPersist(){ try{ localStorage.setItem(PROG_KEY, JSON.stringify(PROG)); }catch(e){} }
 let curLv=1;
-const order=()=>Object.keys(DATA.glyphs);
-function isOpen(c){ return PR.allOpen || order().indexOf(c) < PROG.open; }
+// Familles de lettres (méthode Dumont, courante en Suisse romande) : une famille s'ouvre en entier
+// quand chaque lettre de la famille précédente a ses réussites au niveau 1.
+const FAMILIES=[
+  {ic:'➰', name:'Les boucles', l:'elbhkf'},
+  {ic:'🥣', name:'Les coupes', l:'iutjy'},
+  {ic:'⭕', name:'Les rondes', l:'coadgq'},
+  {ic:'🌉', name:'Les ponts', l:'mnp'},
+  {ic:'🚀', name:'Les défis', l:'srvwxz'} ];
+let FAMS=null; // familles réduites aux lettres présentes ; les lettres hors liste vont dans la dernière
+function fams(){
+  if(FAMS) return FAMS;
+  const all=Object.keys(DATA.glyphs), used=new Set();
+  FAMS=FAMILIES.map(f=>({...f, letters:[...f.l].filter(c=>DATA.glyphs[c] && !used.has(c) && used.add(c))}));
+  const rest=all.filter(c=>!used.has(c)); if(rest.length) FAMS[FAMS.length-1].letters.push(...rest);
+  FAMS=FAMS.filter(f=>f.letters.length); return FAMS;
+}
+const order=()=>fams().flatMap(f=>f.letters);
+function famOf(c){ return fams().findIndex(f=>f.letters.includes(c)); }
+function isOpen(c){ return PR.allOpen || famOf(c) < PROG.fam || PROG.keep.includes(c); }
+function famDone(i){ return fams()[i].letters.every(c=>maxLv(c)>=2); }
+function famLeft(i){ return fams()[i].letters.filter(c=>maxLv(c)<2); }
 function maxLv(c){ return PR.allOpen? 4 : Math.min(4, PROG.lv[c]||1); }
 function winsOf(c,L){ return PROG.wins[c+':'+L]||0; }
-function lastOpen(){ return order()[Math.min(PROG.open, order().length)-1]; }
 function isTired(c){ return PROG.streak.c===c && PROG.streak.n>=PR.tiredN; }
 function initProgress(){
   const o=order();
-  if(!PROG.open){ // première fois : les lettres déjà travaillées (étoiles ou record) restent ouvertes
-    let n=PR.startOpen; o.forEach((c,i)=>{ if((save.best[c]||0)>0 || REC.recs[c]) n=Math.max(n,i+1); });
-    PROG.open=Math.min(n,o.length);
+  if(!PROG.fam){ // première fois avec les familles : les lettres déjà ouvertes ou travaillées restent ouvertes
+    const alpha=Object.keys(DATA.glyphs), worked=c=>(save.best[c]||0)>0 || Object.keys(REC.recs).some(k=>k===c||k.startsWith(c+'@'));
+    PROG.keep=alpha.filter((c,i)=>i<(PROG.open||0) || worked(c));
+    PROG.fam=Math.max(1,Math.min(PR.startFam||1, fams().length));
+    // familles déjà terminées : on ouvre les suivantes
+    while(PROG.fam<fams().length && famDone(PROG.fam-1)) PROG.fam++;
   }
-  PROG.open=Math.max(1,Math.min(PROG.open,o.length));
+  PROG.keep=(PROG.keep||[]).filter(c=>DATA.glyphs[c]); PROG.newF=(PROG.newF||[]).filter(c=>DATA.glyphs[c]);
+  PROG.fam=Math.max(1,Math.min(PROG.fam,fams().length));
   pickBonus(null); progPersist();
   cur= PROG.cur && DATA.glyphs[PROG.cur] && isOpen(PROG.cur)? PROG.cur : o[0];
   curLv=maxLv(cur);
@@ -949,7 +975,7 @@ function pickBonus(exclude){
   const o=order().filter(isOpen), n=Math.min(PR.bonusN, Math.max(0,o.length-1));
   PROG.bonus=PROG.bonus.filter(c=>DATA.glyphs[c] && isOpen(c));
   while(PROG.bonus.length>n) PROG.bonus.pop();
-  const pri=c=>(c===PROG.newL? -1e9:0) + (PROG.fresh[c]? -1e6:0) + (PROG.seen[c]||0) + Math.random()*0.9;
+  const pri=c=>(c===PROG.newL? -1e9:0) + (PROG.newF.includes(c)? -1e8:0) + (PROG.fresh[c]? -1e6:0) + (PROG.seen[c]||0) + Math.random()*0.9;
   const cand=o.filter(c=>!PROG.bonus.includes(c) && c!==exclude && !isTired(c)).sort((a,b)=>pri(a)-pri(b));
   while(PROG.bonus.length<n && cand.length) PROG.bonus.push(cand.shift());
 }
@@ -966,18 +992,22 @@ function progressAfter(c, L, total, st){
   PROG.t++; PROG.seen[c]=PROG.t;
   if(PROG.streak.c===c) PROG.streak.n++; else PROG.streak={c, n:1};
   if(PROG.newL===c) PROG.newL=null;
+  PROG.newF=PROG.newF.filter(x=>x!==c);
   if(PROG.fresh[c]===L) delete PROG.fresh[c];
   if(total>=PR.winScore){
     won=true; const k=c+':'+L; PROG.wins[k]=(PROG.wins[k]||0)+1;
     if(PROG.wins[k]>=PR.winCount && !PR.allOpen){
       if(L<4 && maxLv(c)===L){ PROG.lv[c]=L+1; PROG.fresh[c]=L+1; events.push({type:'lv', c, L:L+1}); }
-      if(L===1 && c===lastOpen() && PROG.open<order().length){ PROG.open++; PROG.newL=lastOpen(); events.push({type:'letter', c:PROG.newL}); }
+      if(L===1 && famOf(c)===PROG.fam-1 && PROG.fam<fams().length && famDone(PROG.fam-1)){
+        const f=PROG.fam++; const nl=fams()[f].letters.filter(x=>!PROG.keep.includes(x));
+        PROG.newF=nl.length? nl : fams()[f].letters.slice(); PROG.newL=PROG.newF[0];
+        events.push({type:'family', f, c:PROG.newL}); }
       // Un déblocage remet à zéro la série : la lettre n'est pas fatiguée au moment où le niveau suivant s'ouvre.
       if(events.length) PROG.streak={c, n:0};
     }
   }
   if(st>=1 && PROG.bonus.includes(c)) PROG.bonus=PROG.bonus.filter(x=>x!==c);
-  if(PROG.newL && events.some(e=>e.type==='letter')) PROG.bonus=[PROG.newL, ...PROG.bonus.filter(x=>x!==PROG.newL)];
+  if(PROG.newL && events.some(e=>e.type==='family')) PROG.bonus=[PROG.newL, ...PROG.bonus.filter(x=>x!==PROG.newL)];
   if(isTired(c)) PROG.bonus=PROG.bonus.filter(x=>x!==c);
   if(PROG.streak.n===PR.tiredN) events.push({type:'tired', c});
   pickBonus(c); progPersist();
@@ -1008,14 +1038,18 @@ function letterIcon(c, hpx){
   const svg=`<svg class="lic" width="${wpx}" height="${hpx}" viewBox="${vx} ${vy} ${vw} ${vh}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-label="${escH(c)}">${body}</svg>`;
   ICON_CACHE.set(key, svg); return svg;
 }
-function lockMsg(c){ const lo=lastOpen(); return `🔒 Pour ouvrir « ${c} » : réussis « ${lo} » ${PR.winCount} fois avec ${PR.winScore} points ou plus`; }
+function lockMsg(c){
+  const i=famOf(c), F=fams()[i], p=PROG.fam-1, left=famLeft(p);
+  if(i>PROG.fam) return `🔒 « ${c} » est dans la famille ${F.ic} ${F.name.toLowerCase()} : ouvre d'abord les familles d'avant`;
+  return `🔒 Pour ouvrir ${F.ic} ${F.name.toLowerCase()} : réussis ${PR.winCount} fois avec ${PR.winScore} points ou plus ${left.length>1?'les lettres':'la lettre'} ${left.map(x=>'« '+x+' »').join(' ')}`;
+}
 function letterMarks(c, open){
   if(!open) return '<span class="lk">🔒</span>';
   let h=''; const best=save.best[c]||0, ml=maxLv(c);
   if(best) h+=`<span class="st">${'⭐'.repeat(best)}</span>`;
   h+='<span class="pp">'+[1,2,3,4].map(L=>`<i class="${L<=ml?'on':''}"></i>`).join('')+'</span>';
   if(PROG.bonus.includes(c)) h+='<span class="bn">✨</span>';
-  if(PROG.newL===c) h+='<span class="nw">Nouveau</span>';
+  if(PROG.newL===c || PROG.newF.includes(c)) h+='<span class="nw">Nouveau</span>';
   else if(isTired(c)) h+='<span class="ti">🥱</span>';
   return h;
 }
@@ -1034,7 +1068,7 @@ function renderLevels(){
 function progDots(c,L,newIdx){
   if(L>=4) return isTired(c)? '🥱' : '';
   const need=PR.winCount, w= maxLv(c)>L? need : Math.min(need, winsOf(c,L));
-  const target= L===1 && c===lastOpen() && PROG.open<order().length ? '🔓' : (maxLv(c)>L? '✓' : LV[L+1].ic);
+  const target= L===1 && maxLv(c)===1 && famOf(c)===PROG.fam-1 && PROG.fam<fams().length ? '🔓' : (maxLv(c)>L? '✓' : LV[L+1].ic);
   return Array.from({length:need},(_,i)=>`<i class="${i<w?'on':''}${i===newIdx?' new':''}"></i>`).join('')+` ${target}`;
 }
 function showResProg(c,L,won){
@@ -1053,9 +1087,11 @@ function queuePop(fn){ popQ.push(fn); if(!popBusy) nextPop(); }
 function nextPop(){ const f=popQ.shift(); if(!f){ popBusy=false; return; } popBusy=true; f(); }
 function showUnlock(e){
   confetti(); bravoSound(); if(navigator.vibrate) navigator.vibrate([60,40,60,40,160]);
-  if(e.type==='letter'){
-    $('ulBig').innerHTML=letterIcon(e.c,96); $('ulTitle').textContent='Nouvelle lettre !';
-    $('ulSub').textContent=`Tu as débloqué la lettre « ${e.c} ». Elle est ✨ bonus : elle rapporte le double !`;
+  if(e.type==='family'){
+    const F=fams()[e.f];
+    $('ulBig').innerHTML=`<div style="font-size:40px">${F.ic}</div><div class="fam">`+F.letters.map(x=>letterIcon(x,48)).join('')+'</div>';
+    $('ulTitle').textContent=`Nouvelle famille : ${F.name.toLowerCase()} !`;
+    $('ulSub').textContent=`Tu as débloqué ${F.letters.length} nouvelles lettres. « ${e.c} » est ✨ bonus : elle rapporte le double !`;
     $('ulGo').textContent=`✍️ Essayer « ${e.c} »`;
     $('ulGo').onclick=()=>{ closeUnlock(); selectLetter(e.c,1); };
   } else {
@@ -1093,7 +1129,9 @@ function renderMap(){
   [[0,'⭐ Mon niveau'],[1,'✏️ 1'],[2,'📏 2'],[3,'🔴 3'],[4,'⬜ 4']].forEach(([k,t])=>{
     const b=document.createElement('button'); b.textContent=t; if(k===mapTab) b.className='sel'; b.onclick=()=>{ mapTab=k; renderMap(); }; tabs.appendChild(b); });
   const g=$('mapGrid'); g.innerHTML='';
-  order().forEach(c=>{
+  order().forEach((c,i)=>{
+    const fi=famOf(c); if(!i || fi!==famOf(order()[i-1])){ const F=fams()[fi];
+      g.insertAdjacentHTML('beforeend',`<div class="fh${fi<PROG.fam||PR.allOpen?'':' lock'}">${F.ic} ${F.name}${fi<PROG.fam||PR.allOpen?'':' 🔒'}</div>`); }
     const open=isOpen(c), L= mapTab||maxLv(c), lvOpen= open && L<=maxLv(c), r=REC.recs[recKey(c,L)];
     const cls= !lvOpen? 'tl' : !r? 't0' : r.score<75? 't1' : r.score<90? 't2' : 't3';
     const b=document.createElement('button'); b.className='tile '+cls+(c===cur?' cur':'');
@@ -1104,7 +1142,7 @@ function renderMap(){
     if(open){ const best=save.best[c]||0; h+=`<span class="s">${'⭐'.repeat(best)}</span>`;
       h+='<span class="pp">'+[1,2,3,4].map(k=>`<i class="${k<=maxLv(c)?'on':''}"></i>`).join('')+'</span>';
       if(PROG.bonus.includes(c)) h+='<span class="bn">✨</span>';
-      if(PROG.newL===c) h+='<span class="nw">Nouveau</span>'; else if(isTired(c)) h+='<span class="ti">🥱</span>'; }
+      if(PROG.newL===c || PROG.newF.includes(c)) h+='<span class="nw">Nouveau</span>'; else if(isTired(c)) h+='<span class="ti">🥱</span>'; }
     b.innerHTML=h;
     b.onclick=()=>{ if(!open){ wiggle(b); toast(lockMsg(c)); return; } if(!lvOpen){ wiggle(b); toast(`🔒 Niveau ${LV[L].ic} pas encore ouvert pour « ${c} »`); return; }
       $('map').classList.remove('show'); selectLetter(c, L); };
@@ -1119,7 +1157,7 @@ $('allNo').onclick=()=>$('allConfirm').classList.remove('show');
 $('allYes').onclick=()=>{
   save={coins:0,best:{}}; persist();
   REC.recs={}; recPersist();
-  PROG=newProg(); PROG.open=Math.max(1,Math.min(PR.startOpen, order().length)); pickBonus(null); progPersist();
+  PROG=newProg(); PROG.fam=Math.max(1,Math.min(PR.startFam||1, fams().length)); pickBonus(null); progPersist();
   cur=order()[0]; curLv=1;
   $('allConfirm').classList.remove('show'); $('parent').classList.remove('show');
   resetTry(); toast('🔄 Tout est remis à 0');
@@ -1202,6 +1240,29 @@ function fxLoop(now){
   if(fxState.smoke.length){ busy=true; fxSmokeStep(now); }
   if(busy) fxKick();
 }
+// ---- petits sons des effets (synthétisés, pas de fichier)
+function fxAC(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); return AC; }catch(e){ return null; } }
+function fxTone(ac, t, f, dur, vol, type, f2){ const o=ac.createOscillator(), g=ac.createGain(); o.type=type||'sine';
+  o.frequency.setValueAtTime(f,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(vol,t+Math.min(0.03,dur/4)); g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+dur+0.05); }
+function fxNoise(ac, t, dur, vol, freq){ const n=Math.floor(ac.sampleRate*dur), buf=ac.createBuffer(1,n,ac.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+  const src=ac.createBufferSource(), bp=ac.createBiquadFilter(), g=ac.createGain(); src.buffer=buf; bp.type='bandpass'; bp.frequency.value=freq; bp.Q.value=0.8;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0008,t+dur); src.connect(bp); bp.connect(g); g.connect(ac.destination); src.start(t); }
+// 🚂 « tchou-tchou » : deux coups de sifflet (accord un peu faux, comme une vraie locomotive)
+function fxSndWhistle(){ const ac=fxAC(); if(!ac) return; const t=ac.currentTime+0.02;
+  [[0,0.28],[0.38,0.5]].forEach(([d,l])=>[523,659,784].forEach(f=>{ fxTone(ac,t+d,f,l,0.05,'triangle',f*0.985); }));
+  fxNoise(ac,t,0.25,0.05,2500); fxNoise(ac,t+0.38,0.4,0.05,2500); }
+// 🚂 petit « tchouf » de vapeur pendant le trajet
+function fxSndChuff(){ const ac=fxAC(); if(!ac) return; fxNoise(ac,ac.currentTime+0.01,0.12,0.06,900); }
+// 🌈 petite harpe qui monte
+function fxSndRainbow(){ const ac=fxAC(); if(!ac) return; const t=ac.currentTime+0.02;
+  [523,587,659,784,880,1047,1175].forEach((f,i)=>fxTone(ac,t+i*0.055,f,0.45,0.06,'sine')); }
+// ✨ scintillement : quelques notes très aiguës au hasard
+function fxSndGlitter(){ const ac=fxAC(); if(!ac) return; const t=ac.currentTime+0.02;
+  for(let i=0;i<7;i++){ const f=[2093,2349,2637,3136,3520][Math.floor(Math.random()*5)]; fxTone(ac,t+i*0.06+Math.random()*0.03,f,0.22,0.035,'sine',f*1.02); } }
+function fxSound(kind){ if(kind==='rail') fxSndWhistle(); else if(kind==='rainbow') fxSndRainbow(); else if(kind==='glitter') fxSndGlitter(); }
 // ---- le petit train
 function fxBuildCar(g, c, loco, col){
   const w=c, h=c*0.42;
@@ -1229,8 +1290,8 @@ function fxStartTrain(){
   [['#16a34a',0],['#f59e0b',0],['#db2777',0]].forEach((x,i)=>{ const cg=el('g',{opacity:0},g); const inner=el('g',{},cg); fxBuildCar(inner,c,i===0,x[0]); cars.push({g:cg,inner}); });
   // locomotive devant : dessinée en dernier
   g.appendChild(cars[0].g);
-  fxState.train={g,cars,paths,idx:0,s:0,last:null,gap:c*1.05,speed:U()*0.55,wait:0.2,c,lastPuff:0};
-  fxKick();
+  fxState.train={g,cars,paths,idx:0,s:0,last:null,gap:c*1.05,speed:U()*0.55,wait:0.2,c,lastPuff:0,lastChuff:0};
+  fxSndWhistle(); fxKick();
 }
 function fxStopTrain(){ if(fxState.train){ fxState.train.g.remove(); fxState.train=null; } }
 function fxReattachTrain(){ const T=fxState.train; if(T) board.appendChild(T.g); }
@@ -1260,6 +1321,7 @@ function fxTrainStep(now){
     if(i===0 && head<L && now-T.lastPuff>140){ T.lastPuff=now;   // fumée depuis la cheminée
       const ox=0.31*T.c, oy=-0.42*1.5*T.c*flip, ca=Math.cos(a), sa=Math.sin(a);
       fxPuff(x+ox*ca-oy*sa, y+ox*sa+oy*ca); }
+    if(i===0 && head<L && T.wait<=0 && now-T.lastChuff>320){ T.lastChuff=now; fxSndChuff(); }
   });
   if(parkEnd && T.s>=L && !T.done){ T.done=true; if(navigator.vibrate) navigator.vibrate([30,60,30]); }
 }
@@ -1268,7 +1330,8 @@ function fxSmokeStep(now){ const sw=SW(); fxState.smoke=fxState.smoke.filter(p=>
   p.c.setAttribute('cy',p.y-k*sw*9); p.c.setAttribute('cx',p.x+p.dx*k); p.c.setAttribute('r',sw*(1.2+3*k)); p.c.setAttribute('opacity',0.85*(1-k)); return true; }); }
 // le train part quand le doigt est levé depuis un moment (tracé fini)
 board.addEventListener('pointerdown',()=>{ clearTimeout(fxState.idleT); if(FX==='rail') fxStopTrain(); });
-board.addEventListener('pointerup',()=>{ clearTimeout(fxState.idleT); if(FX==='rail' && !lastR) fxState.idleT=setTimeout(fxStartTrain, 900); });
+board.addEventListener('pointerup',()=>{ clearTimeout(fxState.idleT); if(FX==='rail' && !lastR) fxState.idleT=setTimeout(fxStartTrain, 900);
+  if((FX==='rainbow'||FX==='glitter') && !lastR && kid.length) fxSound(FX); });
 $('clearBtn').addEventListener('click',()=>{ clearTimeout(fxState.idleT); fxStopTrain(); });
 // ---- bouton (visible seulement si activé dans ⚙︎ et au moins un effet coché)
 function fxApply(){ fxStopTrain(); clearTimeout(fxState.idleT);
@@ -1279,7 +1342,7 @@ function fxBtnUpd(){ const b=$('fxBtn'); if(!b) return; const f=FX_LIST.find(x=>
   b.innerHTML=`<span>${f[1]}</span>`; b.style.display= fxAvail().length>1? 'flex' : 'none'; }
 (function(){
   const b=document.createElement('button'); b.id='fxBtn'; b.title='Effets de trait';
-  b.onclick=()=>{ const A=fxAvail(), i=A.findIndex(x=>x[0]===FX), n=A[(i+1)%A.length]; fxSetFx(n[0]); toast(n[1]+' '+n[2]); };
+  b.onclick=()=>{ const A=fxAvail(), i=A.findIndex(x=>x[0]===FX), n=A[(i+1)%A.length]; fxSetFx(n[0]); toast(n[1]+' '+n[2]); if(n[0]!=='rail') fxSound(n[0]); };
   $('stage').appendChild(b); fxBtnUpd();
   // section dans les réglages parents
   const box=$('parent').querySelector('.box'), anchor=$('resetAllBtn').parentNode;
