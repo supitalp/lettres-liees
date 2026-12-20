@@ -441,9 +441,11 @@ function frame(){
     if(PR.nums) badges(M).forEach(b=>{ const r=(PR.badgeR+0.6)*sw; y1=Math.min(y1,b.c[1]-r); y2=Math.max(y2,b.c[1]+r); if(c===cur){ x1=Math.min(x1,b.c[0]-r); x2=Math.max(x2,b.c[0]+r); } });
   }
   const m=u*PR.margin; x1-=m; x2+=m; y1-=m; y2+=m;
-  const box=board.getBoundingClientRect(), ar=box.width/Math.max(1,box.height);
+  // bande réservée en haut pour les pastilles (record à gauche, bonus/fatiguée à droite) : elles ne cachent jamais la lettre
+  const box=board.getBoundingClientRect(), pad=Math.min(48, box.height*0.12), H=Math.max(1,box.height-pad), ar=box.width/H;
   let w=x2-x1, h=y2-y1;
   if(w/h<ar){ const nw=h*ar; x1-=(nw-w)/2; w=nw; } else { const nh=w/ar; y1-=(nh-h)/2; h=nh; }
+  const k=h/H; y1-=pad*k; h+=pad*k;
   return [x1, y1, w, h];
 }
 let lastR=null;   // dernier résultat : le diagnostic reste affiché après un nouveau rendu
@@ -966,7 +968,7 @@ function recKey(c,L){ return (L||1)===1? c : c+'@'+L; }
 function renderRecord(pop){
   const b=$('recBadge'), r=REC.recs[recKey(cur,curLv)];
   if(r){ b.className=''; b.innerHTML=`🏆 ${r.score}<span class="rn">${escH(r.name)}</span>`; }
-  else { b.className='none'; b.textContent='🏆 pas encore de record'; }
+  else { b.className='none'; b.textContent='🏆 ∅'; b.title='pas encore de record'; }
   if(pop){ void b.offsetWidth; b.classList.add('pop'); }
 }
 function checkRecord(c, L, total){
@@ -1492,7 +1494,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
 // Version affichée dans les réglages parents (⚙︎), pour vérifier quelle version tourne sur le téléphone
 addEventListener('load', () => { const box = document.querySelector('#parent .box'); if (!box) return;
   const v = document.createElement('div'); v.style.cssText = 'margin-top:12px;font-size:12px;color:#9a8f80;text-align:center';
-  v.textContent = 'Version du ' + "20.12.2026 14:56" + ' · ' + location.host; box.appendChild(v); });
+  v.textContent = 'Version du ' + "20.12.2026 15:02" + ' · ' + location.host; box.appendChild(v); });
 </script>
 </body>
 </html>
