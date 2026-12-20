@@ -627,18 +627,26 @@ function scoreAttempt(c, strokesKid, L){
   //  1 et 2 : aucun — le tracé est comparé tel quel, il doit suivre les repères (pointillés, lignes, point de départ).
   //  3 et 4 (ligne rouge seule) : décalage horizontal libre, taille un peu ajustée depuis la ligne rouge,
   //    hauteur bloquée : une lettre qui flotte ou qui passe sous la ligne perd des points.
-  let T=null;
+  let T=null; const strokesRaw=strokesKid;
   if((L||1)>=2 && strokesKid.some(s=>s.length>1)){
     T= L>=3? fitScaleMove(strokesKid, ref, L) : {s:1, tx:0, ty:0}; // identité au niveau 2 (le fantôme du diagnostic reste en place)
     strokesKid=strokesKid.map(s=>{ const o=s.map(q=> q.length>2? [T.s*q[0]+T.tx, T.s*q[1]+T.ty, q[2]] : [T.s*q[0]+T.tx, T.s*q[1]+T.ty]); if(s.endT) o.endT=s.endT; return o; });
   }
   const kidPts=[]; strokesKid.forEach(s=>{ const r= s.length>1? resample(s,h) : s.map(q=>q.slice()); kidPts.push(...r); });
   const res={tau, nRef:ref.length, nKid:kidPts.length, T, L:L||1};
-  if(kidPts.length<3){ return {...res, total:0, empty:true, crit:{precision:0,coverage:0,order:0,start:0,fluency:0,speed:0}}; }
+  if(kidPts.length<3){ return {...res, total:0, empty:true, crit:{precision:0,shape:0,lines:0,coverage:0,order:0,start:0,fluency:0,speed:0}}; }
   const nn=(p,arr)=>{ let m=Infinity; for(const q of arr){ const d=(p[0]-q[0])**2+(p[1]-q[1])**2; if(d<m) m=d; } return Math.sqrt(m); };
   // 1) Précision : distance moyenne du tracé de l'enfant au modèle
   const dKid=kidPts.map(p=>nn(p,ref)); const meanD=dKid.reduce((a,b)=>a+b,0)/dKid.length;
   const precision = clamp01(1 - (meanD - tau*0.05)/(tau*1.2));
+  // 1b) Belle forme : même mesure, mais après un recalage totalement libre (taille + position) : juge la forme seule
+  let shape=precision, meanDShape=meanD;
+  if(strokesRaw.some(s=>s.length>1)){
+    const F=fitScaleMove(strokesRaw, ref, L, true), fp=[];
+    strokesRaw.forEach(s=>{ const q=s.map(p=>[F.s*p[0]+F.tx, F.s*p[1]+F.ty]); fp.push(...(q.length>1? resample(q,h) : q)); });
+    const dS=fp.map(p=>nn(p,ref)); meanDShape=dS.reduce((a,b)=>a+b,0)/Math.max(1,dS.length);
+    shape=clamp01(1 - (meanDShape - tau*0.05)/(tau*1.2));
+  }
   // 2) Couverture : part du modèle « recouverte » par le tracé
   const covered=ref.map(p=>nn(p,kidPts)<=tau*1.1); const coverage=covered.filter(Boolean).length/ref.length;
   // 3) Ordre et sens : alignement temporel (DTW) entre le tracé et le modèle parcouru dans l'ordre.
@@ -647,6 +655,8 @@ function scoreAttempt(c, strokesKid, L){
   const dtw=dtwMean(A,B);
   // Points de contact avec les lignes (diagnostic « bien posée sur les lignes »)
   const contacts=lineContacts(ref, refStrokeStart, A, B, L||1);
+  // 1c) Sur les lignes : écarts aux points de contact (lignes visibles + proportions aux niveaux 3-4)
+  const lines= contacts.length? contacts.reduce((a,c)=>a+clamp01(1-(Math.abs(c.gap)-tau*0.3)/(tau*1.7)),0)/contacts.length : precision;
   const nnA=A.map(p=>nn(p,B)).reduce((a,b)=>a+b,0)/A.length;
   const nnB=B.map(p=>nn(p,A)).reduce((a,b)=>a+b,0)/B.length;
   const excess=Math.max(0, dtw - (nnA+nnB)/2);
@@ -680,11 +690,11 @@ function scoreAttempt(c, strokesKid, L){
     duration=(t1-t0)/1000; expected=(refLen/u)/0.45 + 0.4*(M.strokes.length-1);
     speed=clamp01(1-(duration-expected)/(1.5*expected));
   }
-  const base = 0.32*precision + 0.15*coverage + 0.20*order + 0.10*start + 0.15*fluency + 0.08*speed;
+  const base = 0.18*shape + 0.14*lines + 0.15*coverage + 0.20*order + 0.10*start + 0.15*fluency + 0.08*speed;
   const gate = Math.min(1, 0.4+0.6*order) * Math.min(1, 0.3+0.7*precision);
   const raw = Math.max(0, base*gate - liftPenalty);
   const total = Math.round(rawToScore(Math.pow(raw, PR.sev)));
-  return {...res, raw, meanD, dStart, dtw, nnA, nnB, excess, extraLifts, total, covered, ref, contacts, refTPL, kidTPL, pauses, duration, expected, crit:{precision, coverage, order, start, fluency, speed}};
+  return {...res, raw, meanD, dStart, dtw, nnA, nnB, excess, extraLifts, total, covered, ref, contacts, meanDShape, refTPL, kidTPL, pauses, duration, expected, crit:{precision, shape, lines, coverage, order, start, fluency, speed}};
 }
 // Barème : note brute (0..1) -> points. Courbe en S couchée : généreuse au milieu, très serrée en haut.
 // 0.5 -> 50 (moyen), 0.68 -> 75 (pas mal), 0.82 -> 90 (très bien), 0.92 -> 95 (exceptionnel), 100 seulement pour ~parfait.
@@ -774,7 +784,7 @@ function lineTip(R){
   return up? '📏 Ne descends pas si bas !' : '📏 Descends jusqu\'à la ligne du bas !';
 }
 // Recalage (niveaux 3 et 4) : échelle depuis la ligne de base + décalage horizontal (moindres carrés), appariement d'abord le long du tracé, puis par DTW (respecte l'ordre)
-function fitScaleMove(strokesKid, ref, L){
+function fitScaleMove(strokesKid, ref, L, free){
   const u=U(), xh=XH(), K=[];
   strokesKid.forEach(s=>{ const q=s.map(p=>[p[0],p[1]]); K.push(...(q.length>1? resample(q,u*0.02) : q)); });
   const Rr=ref.filter((p,i)=>i%2===0);
@@ -797,7 +807,7 @@ function fitScaleMove(strokesKid, ref, L){
     T=solve(dtwPath(KT,Rr).map(([i,j])=>[K[i],Rr[j]]));
   }
   // l'appariement se fait avec une position libre ; ce n'est qu'à la fin qu'on bloque la hauteur sur la ligne rouge
-  const slack=(PR.l4Base||0)*xh; T.ty=Math.max(-slack, Math.min(slack, T.ty));
+  if(!free){ const slack=(PR.l4Base||0)*xh; T.ty=Math.max(-slack, Math.min(slack, T.ty)); }
   return T;
 }
 function dtwPath(A,B){
@@ -822,7 +832,7 @@ $('okBtn').onclick=()=>{
   showResult(R);
 };
 function critRows(C){ return [
-    ['🎯','Sur la ligne',C.precision], ['🖍️','Toute la lettre',C.coverage],
+    ['✍️','Belle forme',C.shape], ['📏','Sur les lignes',C.lines], ['🖍️','Toute la lettre',C.coverage],
     ['➡️','Bon sens, bon ordre',C.order], ['🟢','Bon départ',C.start],
     ['🌊','Bien fluide',C.fluency], ['⏱️','Bonne vitesse',C.speed] ]; }
 function showResult(R, quick){
@@ -837,7 +847,7 @@ function showResult(R, quick){
   const setBars=()=>bars.forEach((b,i)=>b.style.width=Math.round(rows[i][2]*100)+'%');
   $('debug').classList.toggle('show', !!PR.debug);
   const C=R.crit;
-  $('debug').textContent = `total=${R.total} (brut ${(R.raw*100).toFixed(1)}, sévérité ${PR.sev})  étoiles=${st}\nprécision=${C.precision.toFixed(2)} (dist. moy. ${R.meanD.toFixed(0)} u, tol ${R.tau.toFixed(0)} u)\ncouverture=${C.coverage.toFixed(2)}\nordre/sens=${C.order.toFixed(2)} (DTW ${R.dtw.toFixed(0)} u, plus proche ${((R.nnA+R.nnB)/2).toFixed(0)} u, excès ${R.excess.toFixed(0)} u)\ndépart=${C.start.toFixed(2)} (à ${R.dStart.toFixed(0)} u)\nfluidité=${C.fluency.toFixed(2)} (virages/longueur enfant ${(R.kidTPL*1000).toFixed(1)} vs modèle ${(R.refTPL*1000).toFixed(1)}, arrêts ${R.pauses})\nvitesse=${C.speed.toFixed(2)} (${R.duration==null?'?':R.duration.toFixed(1)} s, attendu ${R.expected==null?'?':R.expected.toFixed(1)} s)\nlevées en trop=${R.extraLifts}`;
+  $('debug').textContent = `total=${R.total} (brut ${(R.raw*100).toFixed(1)}, sévérité ${PR.sev})  étoiles=${st}\nprécision=${C.precision.toFixed(2)} (dist. moy. ${R.meanD.toFixed(0)} u, tol ${R.tau.toFixed(0)} u)\nforme=${C.shape.toFixed(2)} (dist. ${(R.meanDShape||0).toFixed(0)} u)  lignes=${C.lines.toFixed(2)} (${(R.contacts||[]).map(c=>c.line+':'+Math.round(c.gap)).join(' ')})\ncouverture=${C.coverage.toFixed(2)}\nordre/sens=${C.order.toFixed(2)} (DTW ${R.dtw.toFixed(0)} u, plus proche ${((R.nnA+R.nnB)/2).toFixed(0)} u, excès ${R.excess.toFixed(0)} u)\ndépart=${C.start.toFixed(2)} (à ${R.dStart.toFixed(0)} u)\nfluidité=${C.fluency.toFixed(2)} (virages/longueur enfant ${(R.kidTPL*1000).toFixed(1)} vs modèle ${(R.refTPL*1000).toFixed(1)}, arrêts ${R.pauses})\nvitesse=${C.speed.toFixed(2)} (${R.duration==null?'?':R.duration.toFixed(1)} s, attendu ${R.expected==null?'?':R.expected.toFixed(1)} s)\nlevées en trop=${R.extraLifts}`;
   const mults=R.mults||[], mult=mults.reduce((a,m)=>a*m.x,1), boosted=Math.round(R.total*mult);
   const sc=$('score'), mb=$('mult'); sc.classList.remove('boost'); mb.innerHTML=''; $('base').textContent='';
   const chipHTML=m=>`<span class="chip ${m.cls}">${m.label}</span>`;
