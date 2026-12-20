@@ -697,13 +697,10 @@ function fitScaleMove(strokesKid, ref, L){
   // Petite marge (PR.l4Base × hauteur du a) : un tracé à peine au-dessus ou au-dessous de la ligne n'est pas pénalisé.
   const solveBase=pairs=>{
     let kx=0,ky=0,rx=0,ry=0; for(const [k,r] of pairs){ kx+=k[0]; ky+=k[1]; rx+=r[0]; ry+=r[1]; } const n=pairs.length; kx/=n; ky/=n; rx/=n; ry/=n;
-    const slack=(PR.l4Base||0)*xh; let ty=0, sc=1;
-    for(let it=0; it<3; it++){
-      let num=0, den=0; for(const [k,r] of pairs){ num+=(k[0]-kx)*(r[0]-rx)+k[1]*(r[1]-ty); den+=(k[0]-kx)**2+k[1]**2; }
-      sc= den>1e-6? num/den : 1; sc=Math.max(smin, Math.min(smax, sc));
-      ty=Math.max(-slack, Math.min(slack, ry-sc*ky));
-    }
-    return {s:sc, tx:rx-sc*kx, ty};
+    // taille : estimée sur la forme seule (centrée), pour qu'une lettre mal placée garde sa vraie taille
+    let num=0, den=0; for(const [k,r] of pairs){ num+=(k[0]-kx)*(r[0]-rx)+(k[1]-ky)*(r[1]-ry); den+=(k[0]-kx)**2+(k[1]-ky)**2; }
+    let sc= den>1e-6? num/den : 1; sc=Math.max(smin, Math.min(smax, sc));
+    return {s:sc, tx:rx-sc*kx, ty:ry-sc*ky};
   };
   const solve=solveBase;
   let T=solve(K.map((p,i)=>[p, Rr[Math.round(i*(Rr.length-1)/Math.max(1,K.length-1))]]));
@@ -711,6 +708,8 @@ function fitScaleMove(strokesKid, ref, L){
     const KT=K.map(p=>[T.s*p[0]+T.tx, T.s*p[1]+T.ty]);
     T=solve(dtwPath(KT,Rr).map(([i,j])=>[K[i],Rr[j]]));
   }
+  // l'appariement se fait avec une position libre ; ce n'est qu'à la fin qu'on bloque la hauteur sur la ligne rouge
+  const slack=(PR.l4Base||0)*xh; T.ty=Math.max(-slack, Math.min(slack, T.ty));
   return T;
 }
 function dtwPath(A,B){
