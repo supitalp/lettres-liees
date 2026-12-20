@@ -1483,7 +1483,16 @@ initProgress();
 render();
 </script>
 <script>
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+// Service worker : hors ligne + vérification d'une nouvelle version à chaque retour dans l'app
+if ('serviceWorker' in navigator) addEventListener('load', () => {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+});
+// Version affichée dans les réglages parents (⚙︎), pour vérifier quelle version tourne sur le téléphone
+addEventListener('load', () => { const box = document.querySelector('#parent .box'); if (!box) return;
+  const v = document.createElement('div'); v.style.cssText = 'margin-top:12px;font-size:12px;color:#9a8f80;text-align:center';
+  v.textContent = 'Version du ' + "20.12.2026 14:56" + ' · ' + location.host; box.appendChild(v); });
 </script>
 </body>
 </html>

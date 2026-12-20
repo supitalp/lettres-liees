@@ -32,10 +32,25 @@ HEAD = '''<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Lettres liées">
 '''
+import datetime
+try:
+    from zoneinfo import ZoneInfo
+    BUILD = datetime.datetime.now(ZoneInfo('Europe/Zurich')).strftime('%d.%m.%Y %H:%M')
+except Exception:
+    BUILD = datetime.datetime.now().strftime('%d.%m.%Y %H:%M')
 SW = '''<script>
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+// Service worker : hors ligne + vérification d'une nouvelle version à chaque retour dans l'app
+if ('serviceWorker' in navigator) addEventListener('load', () => {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+});
+// Version affichée dans les réglages parents (⚙︎), pour vérifier quelle version tourne sur le téléphone
+addEventListener('load', () => { const box = document.querySelector('#parent .box'); if (!box) return;
+  const v = document.createElement('div'); v.style.cssText = 'margin-top:12px;font-size:12px;color:#9a8f80;text-align:center';
+  v.textContent = 'Version du ' + __BUILD__ + ' · ' + location.host; box.appendChild(v); });
 </script>
-'''
+'''.replace('__BUILD__', json.dumps(BUILD))
 assert '</head>' in html and '</body>' in html
 html = html.replace('</head>', HEAD + '</head>', 1)
 i = html.rfind('</body>'); html = html[:i] + SW + html[i:]
