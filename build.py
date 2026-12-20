@@ -46,9 +46,10 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
   }).catch(() => {});
 });
 // Version affichée dans les réglages parents (⚙︎), pour vérifier quelle version tourne sur le téléphone
-addEventListener('load', () => { const box = document.querySelector('#parent .box'); if (!box) return;
-  const v = document.createElement('div'); v.style.cssText = 'margin-top:12px;font-size:12px;color:#9a8f80;text-align:center';
-  v.textContent = 'Version du ' + __BUILD__ + ' · ' + location.host; box.appendChild(v); });
+addEventListener('load', () => { let v = document.getElementById('aboutVersion');
+  if (!v) { const box = document.querySelector('#parent .box'); if (!box) return; v = document.createElement('div');
+    v.style.cssText = 'margin-top:12px;font-size:12px;color:#9a8f80;text-align:center'; box.appendChild(v); }
+  v.textContent = 'Version du ' + __BUILD__ + (location.host ? ' · ' + location.host : ''); });
 </script>
 '''.replace('__BUILD__', json.dumps(BUILD))
 assert '</head>' in html and '</body>' in html

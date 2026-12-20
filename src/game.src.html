@@ -50,19 +50,6 @@
   #result .row{display:flex;gap:10px;justify-content:center}
   #result .big{font-size:18px;padding:10px 14px}
   /* panneau de réglages visuels (provisoire) */
-  #tune{position:fixed;right:0;top:0;bottom:0;width:min(330px,100vw);background:rgba(255,255,255,.96);box-shadow:-4px 0 18px rgba(0,0,0,.15);z-index:25;display:none;flex-direction:column;font-size:13px;user-select:text;-webkit-user-select:text}
-  #tune.show{display:flex}
-  @media (max-aspect-ratio:3/4){ #tune{top:auto;height:46vh;width:100%;border-radius:16px 16px 0 0} }
-  #tune .th{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid #eee;flex-wrap:wrap}
-  #tune .th b{flex:1}
-  #tune button{font-size:13px;padding:6px 9px;border-radius:9px;border:1px solid #ddd;background:#fff}
-  #tune .tb{overflow:auto;padding:4px 10px 16px;flex:1}
-  #tune h4{margin:10px 0 2px;font-size:12px;text-transform:uppercase;color:#7c6f9c;letter-spacing:.5px}
-  #tune label{display:grid;grid-template-columns:1fr 110px 34px;align-items:center;gap:6px;margin:3px 0}
-  #tune label.ck{grid-template-columns:18px 1fr}
-  #tune input[type=range]{width:110px}
-  #tune output{font:11px ui-monospace,Menlo,monospace;text-align:right}
-  #tune textarea{width:100%;height:120px;font:11px ui-monospace,Menlo,monospace;margin-top:6px}
   .debug{font:12px/1.4 ui-monospace,Menlo,monospace;text-align:left;background:#f6f6f6;border-radius:10px;padding:8px;margin-top:10px;display:none;white-space:pre-wrap}
   .debug.show{display:block}
   .coin-fly{position:fixed;font-size:28px;z-index:20;pointer-events:none;transition:all .8s cubic-bezier(.5,-0.3,.7,1)}
@@ -78,9 +65,16 @@
   .lic{display:block;color:var(--ink)}
   #parent{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:30}
   #parent.show{display:flex}
-  #parent .box{background:#fff;border-radius:18px;padding:18px;width:min(92vw,420px);font-size:15px;max-height:92vh;overflow:auto}
+  #parent .box{background:#fff;border-radius:18px;padding:14px 16px 18px;width:min(94vw,520px);font-size:15px;max-height:92vh;overflow:auto}
+  #cfgTabs button{font-size:14px!important;padding:7px 9px!important} #cfgTabs{flex-wrap:nowrap!important;position:sticky;top:-14px;background:#fff;padding:4px 0 8px;z-index:2;flex-wrap:wrap}
+  #paneStyle{font-size:13px} #paneStyle details{border:1px solid #eee;border-radius:12px;margin:6px 0;padding:0 10px}
+  #paneStyle summary{font-weight:800;color:#5b21b6;padding:9px 0;cursor:pointer;font-size:14px}
+  #paneStyle label{display:grid!important;grid-template-columns:1fr 110px 38px;gap:6px;align-items:center;margin:6px 0!important}
+  #paneStyle label.ck{display:flex!important} #paneStyle output{font:11px ui-monospace,Menlo,monospace;text-align:right}
+  #paneStyle textarea{width:100%;height:110px;font:11px ui-monospace,Menlo,monospace}
+  #paneStyle input[type=range]{width:100%}
+  .about p{line-height:1.45;margin:6px 0} .about h3{margin:4px 0 6px} .about h4{margin:12px 0 2px} .about a{color:#7c3aed} .about .ver{color:#9a8f80;font-size:12px;margin-top:14px;text-align:center}
   .tabs2{display:flex;gap:4px;margin-bottom:10px} .tabs2 button{font-weight:800;border-radius:10px!important;border:2px solid #e8dfcf!important;background:#fff;color:var(--ink)} .tabs2 button.sel{border-color:#7c3aed!important;background:#efe7ff!important}
-  #tune .tabs2{margin:0}
   #parent .sec{border:1px solid #eee;border-radius:12px;padding:8px 10px;margin:6px 0 10px}
   #parent label{display:flex;gap:8px;align-items:center;margin:8px 0}
   #parent button{font-size:15px;padding:8px 12px;border-radius:10px;border:1px solid #ddd;background:#fff}
@@ -250,16 +244,9 @@
   </div>
 </div>
 
-<div id="tune">
-  <div class="th"><div class="tabs2"><button id="tabGen1">⚙︎ Général</button><button class="sel">🎨 Style et score</button></div><span style="flex:1"></span>
-    <button id="tuneCopy">📋 Copier les paramètres</button>
-    <button id="tuneReset">↺ Défauts</button>
-    <button id="tuneClose">✕</button></div>
-  <div class="tb" id="tuneBody"></div>
-</div>
-
 <div id="parent"><div class="box">
-  <div class="tabs2"><button class="sel">⚙︎ Général</button><button id="tabStyle">🎨 Style et score</button></div>
+  <div class="tabs2" id="cfgTabs"><button class="sel" data-pane="paneGen">⚙︎ Général</button><button data-pane="paneStyle">🎨 Style</button><button data-pane="paneAbout">ℹ️ À propos</button><span style="flex:1"></span><button id="closeParent" aria-label="Fermer">✕</button></div>
+  <div class="pane" id="paneGen">
   <div class="sec"><b>💾 Sauvegarde</b>
     <div style="font-size:13px;color:#6b6b6b;margin:4px 0 6px">Progression, records, pièces et réglages dans un fichier, pour changer de téléphone ou d'adresse.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="backupOut">📤 Exporter</button><button id="backupInBtn">📥 Charger une sauvegarde</button></div>
@@ -268,11 +255,23 @@
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
     <label style="margin:0" class="btn"><button onclick="document.getElementById('importFile').click()">📥 Charger des lettres (.json)</button></label>
     <button id="resetCoins">Remettre les pièces à 0</button>
-    <button id="closeParent">Fermer</button>
   </div>
   <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><button class="linkbtn" id="resetAllBtn">🔄 Tout remettre à 0…</button><button class="linkbtn" id="resetRecBtn">Effacer tous les records…</button></div>
   <input type="file" id="importFile" accept=".json,application/json" style="display:none">
   <div id="importMsg" style="margin-top:8px;font-size:14px"></div>
+  </div>
+  <div class="pane" id="paneStyle" style="display:none">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button id="tuneCopy">📋 Copier les paramètres</button><button id="tuneReset">↺ Valeurs par défaut</button></div>
+    <div id="tuneBody"></div>
+  </div>
+  <div class="pane about" id="paneAbout" style="display:none">
+    <h3>✍️ Les lettres liées</h3>
+    <p>Ce petit jeu aide les enfants de Suisse romande à apprendre l'écriture liée, la cursive romande enseignée à l'école. On suit le modèle au doigt, on apprend le bon point de départ, le bon sens et le bon ordre des traits, puis on retire peu à peu les aides : pointillés, lignes, point de départ, jusqu'à la page blanche.</p>
+    <p>Les lettres sont regroupées par familles (boucles, coupes, rondes, ponts…), comme souvent en classe, et se débloquent au fil des réussites.</p>
+    <h4>Merci !</h4>
+    <p>Les tracés des lettres ont été dessinés à partir de la police <b>NE FR Typo Libre</b>, mise à disposition par les cantons de Neuchâtel et de Fribourg sur le <a href="https://portail.rpn.ch/actualites/Pages/20190116_PoliceCaractereCursive.aspx" target="_blank" rel="noopener">portail du RPN (Réseau pédagogique neuchâtelois)</a>. Un grand merci à eux pour ce modèle d'écriture libre et soigné.</p>
+    <p class="ver" id="aboutVersion"></p>
+  </div>
 </div></div>
 
 <canvas id="fw"></canvas>
@@ -925,8 +924,9 @@ function holdToOpen(btn, open, ms=2000){
 holdToOpen($('gearBtn'), ()=>$('parent').classList.add('show'));
 $('closeParent').onclick=()=>{ $('parent').classList.remove('show'); render(); };
 // Un seul panneau de réglages, deux onglets : Général (ici) et 🎨 Style et score (tiroir latéral, pour voir la lettre changer en direct)
-$('tabStyle').onclick=()=>{ $('parent').classList.remove('show'); buildTune(); $('tune').classList.add('show'); };
-$('tabGen1').onclick=()=>{ $('tune').classList.remove('show'); $('parent').classList.add('show'); };
+function cfgTab(id){ document.querySelectorAll('#cfgTabs [data-pane]').forEach(b=>b.classList.toggle('sel', b.dataset.pane===id));
+  document.querySelectorAll('#parent .pane').forEach(p=>p.style.display= p.id===id? '' : 'none'); if(id==='paneStyle') buildTune(); }
+document.querySelectorAll('#cfgTabs [data-pane]').forEach(b=>b.onclick=()=>cfgTab(b.dataset.pane));
 // --- Sauvegarde : export / import de tout l'état du jeu (sauf les lettres personnalisées)
 const BACKUP_KEYS=['liee-jeu-v1','liee-jeu-prog','liee-jeu-records','liee-jeu-params','liee-jeu-fx-cfg','liee-jeu-fx'];
 $('backupOut').onclick=()=>{
@@ -953,10 +953,14 @@ $('backupFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text()
 $('resetCoins').onclick=()=>{ const b=$('resetCoins'); if(b.dataset.sure){ save.coins=0; save.best={}; persist(); renderLetters(); b.textContent='Remis à 0 ✓'; delete b.dataset.sure; } else { b.dataset.sure=1; b.textContent='Sûr ? Appuie encore'; } };
 
 // ======================= Panneau 🎨 (provisoire) =======================
+const TUNE_OPEN=new Set();
 function buildTune(){
-  const body=$('tuneBody'); body.innerHTML='';
+  const root=$('tuneBody'); root.innerHTML=''; let body=root;
   for(const row of PARAM_SCHEMA){
-    if(row.length===1){ const h=document.createElement('h4'); h.textContent=row[0]; body.appendChild(h); continue; }
+    // une rubrique repliable par section ; on se souvient des rubriques ouvertes
+    if(row.length===1){ const d=document.createElement('details'), sm=document.createElement('summary'); sm.textContent=row[0]; d.appendChild(sm);
+      d.open=TUNE_OPEN.has(row[0]); d.addEventListener('toggle',()=>{ d.open? TUNE_OPEN.add(row[0]) : TUNE_OPEN.delete(row[0]); });
+      root.appendChild(d); body=d; continue; }
     const [key,label,type,min,max,step]=row, lab=document.createElement('label'), inp=document.createElement('input');
     if(type==='b'){ lab.className='ck'; inp.type='checkbox'; inp.checked=!!PR[key]; lab.append(inp, label); }
     else if(type==='c'){ inp.type='color'; inp.value=PR[key]; const o=document.createElement('output'); lab.append(label, inp, o); }
@@ -970,13 +974,12 @@ let tuneTimer=null;
 function applyParams(){ clearTimeout(tuneTimer); tuneTimer=setTimeout(()=>{
   if(!isOpen(cur)) cur=order()[0]; curLv=Math.min(curLv, maxLv(cur)); pickBonus(null); progPersist();
   if(lastR){ const m=lastR.mults; lastR=scoreAttempt(cur, kid, curLv); lastR.mults=m; render(); showResult(lastR, true); } else render(); }, 30); }
-$('tuneClose').onclick=()=>$('tune').classList.remove('show');
 $('tuneReset').onclick=()=>{ PR={...PARAM_DEFAULTS}; saveParams(); buildTune(); applyParams(); };
 $('tuneCopy').onclick=()=>{
   const changed={}; for(const k in PR) if(PR[k]!==PARAM_DEFAULTS[k]) changed[k]=PR[k];
   const txt=JSON.stringify({params:PR, modifies:changed}, null, 1);
   const done=ok=>{ const b=$('tuneCopy'); b.textContent= ok? '✓ Copié !' : 'Copie ci-dessous ⬇'; setTimeout(()=>b.textContent='📋 Copier les paramètres',1800); };
-  let ta=$('tuneTxt'); if(!ta){ ta=document.createElement('textarea'); ta.id='tuneTxt'; ta.readOnly=true; $('tuneBody').prepend(ta); }
+  let ta=$('tuneTxt'); if(!ta){ ta=document.createElement('textarea'); ta.id='tuneTxt'; ta.readOnly=true; $('tuneBody').before(ta); }
   ta.value=txt;
   try{ navigator.clipboard.writeText(txt).then(()=>done(true), ()=>{ ta.select(); done(false); }); }catch(e){ ta.select(); done(false); }
 };
@@ -1496,7 +1499,7 @@ function fxBtnUpd(){ const b=$('fxBtn'); if(!b) return; const f=FX_LIST.find(x=>
   const sec=document.createElement('div'); sec.id='fxCfg';
   sec.innerHTML=`<label><input type="checkbox" id="fxOn"> <b>Activer les effets de trait</b></label><div id="fxOk">`+
     FX_LIST.filter(f=>f[0]!=='none').map(f=>`<label><input type="checkbox" data-fx="${f[0]}"> ${f[1]} ${f[2]}</label>`).join('')+`</div>`;
-  box.insertBefore(sec, anchor);
+  anchor.parentNode.insertBefore(sec, anchor);
   const on=$('fxOn'), ok=$('fxOk');
   const sync=()=>{ on.checked=FXCFG.on; ok.style.display=FXCFG.on?'block':'none';
     ok.querySelectorAll('input').forEach(i=>i.checked=!!FXCFG.ok[i.dataset.fx]); };
