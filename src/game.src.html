@@ -41,6 +41,7 @@
   .stars span.on{opacity:1;transform:scale(1)}
   .score{font-size:30px;font-weight:900;white-space:nowrap}
   .msg{font-size:16px;font-weight:700;text-align:center;margin:2px 0 6px}
+  .ltip{font-size:14px;font-weight:700;text-align:center;margin:-2px 0 6px;color:#5b21b6;min-height:0}
   .crit{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:13px;margin:0 auto 8px;max-width:460px}
   .crit>div{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:0 6px}
   .crit small{grid-column:2;font-size:12px;line-height:1.1}
@@ -231,6 +232,7 @@
     <div class="rhead"><div class="stars" id="stars"><span>⭐</span><span>⭐</span><span>⭐</span></div><div class="score" id="score">0</div><div class="mult" id="mult"></div></div>
     <div class="base" id="base"></div>
     <div class="msg" id="msg"></div>
+    <div class="ltip" id="lineTip"></div>
     <div class="crit" id="crit"></div>
     <div class="rprog" id="rprog"></div>
     <div class="row">
@@ -350,7 +352,7 @@ const PARAM_SCHEMA=[
   ['kidW','Épaisseur du tracé','n',1,6,0.1],
   ['Diagnostic après « Valider »'],
   ['diagInk','Tracé coloré vert/orange/rouge','b'], ['diagMissed','Points rouges = parties oubliées','b'], ['missedR','Taille des points oubliés','n',0.5,4,0.1],
-  ['diagHideHelp','Cacher les repères pendant le diagnostic','b'],
+  ['diagHideHelp','Cacher les repères pendant le diagnostic','b'], ['diagLines','Flèches d\'écart aux lignes','b'],
   ['Cadre'],
   ['margin','Marge autour de la lettre (em)','n',0,0.3,0.01],
   ['Score'],
@@ -369,7 +371,7 @@ const PARAM_SCHEMA=[
 const PARAM_DEFAULTS={ scoreV:2, defV:3, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
   start:true, startR:2.2, pulse:true, diamonds:true, diamondS:1.6, nums:true, badgeR:2, badgeOff:4,
   arrows:true, arrowS:2.4, arrowW:1.0, arrowMax:2, arrowOp:0.7, kidW:2.4,
-  diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:true, margin:0.05,
+  diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:true, diagLines:true, margin:0.05,
   tol:1.0, sev:1.0, star1:50, star2:75, star3:90, debug:false,
   winScore:75, winCount:3, startFam:1, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l4Size:4, l4Base:0.05 };
 let PR={...PARAM_DEFAULTS}; try{ const sp=JSON.parse(localStorage.getItem('liee-jeu-params'))||{};
@@ -518,6 +520,32 @@ function drawDiag(R){
   drawKid(PR.diagInk? col : null);
   const fx=$('fx'), sw=SW(), g= T? el('g',{transform:`scale(${1/T.s}) translate(${-T.tx},${-T.ty})`},fx) : fx;
   if(PR.diagMissed) R.ref.forEach((p,i)=>{ if(!R.covered[i] && i%3===0) el('circle',{cx:p[0],cy:p[1],r:sw*PR.missedR,fill:'#ef4444',opacity:.8},g); });
+  drawContacts(R);
+}
+// Doubles flèches entre le tracé et la ligne (les 3 plus gros écarts), petites coches vertes là où c'est bien posé
+function drawContacts(R){
+  if(!PR.diagLines || !R.contacts || !R.contacts.length) return;
+  const T=R.T, sw=SW(), fx=$('fx'), cols=['#22c55e','#f59e0b','#ef4444'];
+  const toScr=(x,y)=> T? [(x-T.tx)/T.s, (y-T.ty)/T.s] : [x,y];
+  const g=el('g',{class:'contacts'},fx);
+  const cs=R.contacts.map(c=>({...c, lv:contactLevel(c.gap,R.tau)}));
+  const bad=cs.filter(c=>c.lv>0).sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap)).slice(0,3);
+  cs.filter(c=>c.lv===0 && c.visible).forEach(c=>{ const [x,y]=toScr(c.x,c.y);
+    el('circle',{cx:x,cy:y,r:sw*1.6,fill:'#fff',stroke:'#22c55e','stroke-width':sw*0.5},g);
+    el('path',{d:`M${x-sw*0.8},${y} l${sw*0.55},${sw*0.6} l${sw*1.0},${-sw*1.1}`,fill:'none',stroke:'#22c55e','stroke-width':sw*0.5,'stroke-linecap':'round','stroke-linejoin':'round'},g); });
+  bad.forEach(c=>{
+    const sh=c.shift||0, [x,y1]=toScr(c.x,c.y+sh);
+    // ligne visible : la vraie ligne dessinée (niveaux 3-4 : la ligne rouge est à y=0 à l'écran) ;
+    // ligne cachée (proportions) : hauteur attendue, compte tenu du décalage de toute la lettre
+    const y2= c.visible && T && c.line==='base'? 0 : toScr(c.x,c.lineY+sh)[1], col=cols[c.lv], a=sw*1.8, dir=Math.sign(y2-y1)||1;
+    if(!c.visible) el('line',{x1:x-sw*6,x2:x+sw*6,y1:y2,y2:y2,stroke:col,'stroke-width':sw*0.7,'stroke-dasharray':`${sw*1} ${sw*0.9}`},g);
+    if(Math.abs(y2-y1)<a*2.2){ el('circle',{cx:x,cy:(y1+y2)/2,r:sw*1.6,fill:col,stroke:'#fff','stroke-width':sw*0.4},g); return; }
+    const arrow=(stroke,w)=>{ const q=el('g',{},g);
+      el('line',{x1:x,y1:y1+dir*a*0.8,x2:x,y2:y2-dir*a*0.8,stroke,'stroke-width':w,'stroke-linecap':'round'},q);
+      el('path',{d:`M${x},${y1} l${-a*0.8},${dir*a*1.2} l${a*1.6},0Z`,fill:stroke,stroke,'stroke-width':w-sw*1.1,'stroke-linejoin':'round'},q);
+      el('path',{d:`M${x},${y2} l${-a*0.8},${-dir*a*1.2} l${a*1.6},0Z`,fill:stroke,stroke,'stroke-width':w-sw*1.1,'stroke-linejoin':'round'},q); };
+    arrow('#fff', sw*2.2); arrow(col, sw*1.1);
+  });
 }
 function drawKid(colorFn){
   const g=$('kid'); if(!g) return; g.innerHTML='';
@@ -617,6 +645,8 @@ function scoreAttempt(c, strokesKid, L){
   //    Si l'enfant suit le bon ordre, le coût aligné reste proche de la simple distance au modèle.
   const A=resample(kidPts, u*0.025), B=resample(ref, u*0.025);
   const dtw=dtwMean(A,B);
+  // Points de contact avec les lignes (diagnostic « bien posée sur les lignes »)
+  const contacts=lineContacts(ref, refStrokeStart, A, B, L||1);
   const nnA=A.map(p=>nn(p,B)).reduce((a,b)=>a+b,0)/A.length;
   const nnB=B.map(p=>nn(p,A)).reduce((a,b)=>a+b,0)/B.length;
   const excess=Math.max(0, dtw - (nnA+nnB)/2);
@@ -654,7 +684,7 @@ function scoreAttempt(c, strokesKid, L){
   const gate = Math.min(1, 0.4+0.6*order) * Math.min(1, 0.3+0.7*precision);
   const raw = Math.max(0, base*gate - liftPenalty);
   const total = Math.round(rawToScore(Math.pow(raw, PR.sev)));
-  return {...res, raw, meanD, dStart, dtw, nnA, nnB, excess, extraLifts, total, covered, ref, refTPL, kidTPL, pauses, duration, expected, crit:{precision, coverage, order, start, fluency, speed}};
+  return {...res, raw, meanD, dStart, dtw, nnA, nnB, excess, extraLifts, total, covered, ref, contacts, refTPL, kidTPL, pauses, duration, expected, crit:{precision, coverage, order, start, fluency, speed}};
 }
 // Barème : note brute (0..1) -> points. Courbe en S couchée : généreuse au milieu, très serrée en haut.
 // 0.5 -> 50 (moyen), 0.68 -> 75 (pas mal), 0.82 -> 90 (très bien), 0.92 -> 95 (exceptionnel), 100 seulement pour ~parfait.
@@ -680,6 +710,68 @@ function dtwMean(A,B){ // DTW classique, coût moyen le long du chemin
     [prev,curr]=[curr,prev]; [prevL,currL]=[currL,prevL];
   }
   return prev[m]/Math.max(1,prevL[m]);
+}
+// ======================= Points de contact avec les lignes =======================
+// Lignes du cahier (unités police, y vers le bas) : ligne rouge (base), ligne des petites lettres, ligne du haut, ligne du bas.
+function guideLines(){ const xh=XH(); return [
+  {id:'base', y:0, name:'la ligne rouge'}, {id:'x', y:-xh, name:'la ligne bleue'},
+  {id:'asc', y:-2*xh, name:'la ligne du haut'}, {id:'desc', y:xh*0.75, name:'la ligne du bas'} ]; }
+// Dans le modèle : là où le trait touche une ligne (point le plus haut ou le plus bas d'une boucle, d'un pont,
+// d'un creux, ou bout de trait posé sur une ligne). Chaque contact est retrouvé dans le tracé de l'enfant
+// grâce à l'appariement DTW (A = tracé, B = modèle), et on mesure l'écart vertical.
+// Niveaux 1-2 : toutes les lignes (visibles). Niveaux 3-4 : la ligne rouge (visible) + les autres en « proportions ».
+function lineContacts(ref, starts, A, B, L){
+  const xh=XH(), near=xh*0.16, lines=guideLines(), out=[];
+  if(A.length<3 || B.length<3) return out;
+  const W=Math.max(3, Math.round(ref.length*0.03)), ends=new Set();
+  starts.forEach((st,k)=>{ ends.add(st); ends.add((k+1<starts.length? starts[k+1] : ref.length)-1); });
+  const cand=[];
+  for(let i=0;i<ref.length;i++){
+    const y=ref[i][1]; let isMax=true, isMin=true;
+    for(let k=Math.max(0,i-W);k<=Math.min(ref.length-1,i+W);k++){ if(ref[k][1]>y+1e-6) isMax=false; if(ref[k][1]<y-1e-6) isMin=false; }
+    const kind= ends.has(i)? 'end' : isMax? 'bottom' : isMin? 'top' : null; if(!kind) continue;
+    for(const ln of lines){
+      if(Math.abs(y-ln.y)>near) continue;
+      if(kind==='bottom' && !(ln.id==='base'||ln.id==='desc')) continue;
+      if(kind==='top' && !(ln.id==='x'||ln.id==='asc')) continue;
+      cand.push({i, kind, ln});
+    }
+  }
+  // un seul contact par endroit et par ligne
+  const kept=[]; for(const c of cand){ if(!kept.some(k=>k.ln.id===c.ln.id && dist(ref[k.i],ref[c.i])<xh*0.35)) kept.push(c); }
+  const path=dtwPath(A,B), byB=new Map(); path.forEach(([i,j])=>{ if(!byB.has(j)) byB.set(j,[]); byB.get(j).push(i); });
+  for(const c of kept){
+    let jb=0, md=Infinity; B.forEach((q,j)=>{ const d=dist(q,ref[c.i]); if(d<md){ md=d; jb=j; } });
+    const ia=[]; for(let j=jb-2;j<=jb+2;j++) (byB.get(j)||[]).forEach(i=>ia.push(i));
+    if(!ia.length) continue;
+    let kp=A[ia[0]];
+    for(const i of ia){ const q=A[i]; if(c.kind==='bottom'? q[1]>kp[1] : c.kind==='top'? q[1]<kp[1] : dist(q,B[jb])<dist(kp,B[jb])) kp=q; }
+    const visible= L<=2 || c.ln.id==='base';
+    // écart mesuré par rapport au point du modèle (lui-même posé sur la ligne, à quelques unités près)
+    out.push({line:c.ln.id, lineName:c.ln.name, lineY:ref[c.i][1], kind:c.kind, x:kp[0], y:kp[1], gap:kp[1]-ref[c.i][1], visible, refPt:ref[c.i]});
+  }
+  // Niveaux 3-4 : les lignes cachées jugent les proportions, pas la position (déjà jugée sur la ligne rouge)
+  const vis=out.filter(c=>c.visible), shift= vis.length? vis.reduce((a,c)=>a+c.gap,0)/vis.length : 0;
+  out.forEach(c=>{ if(!c.visible){ c.gap-=shift; c.y-=shift; c.shift=shift; } });
+  return out;
+}
+function contactLevel(g, tau){ const a=Math.abs(g); return a<=tau*0.8? 0 : a<=tau*2? 1 : 2; }
+// Phrase pour l'enfant à partir du pire contact
+function lineTip(R){
+  const cs=(R.contacts||[]); if(!cs.length) return '';
+  const by=(a,b)=>Math.abs(b.gap)-Math.abs(a.gap), vb=cs.filter(c=>c.visible && contactLevel(c.gap,R.tau)>0).sort(by);
+  const w= vb[0] || cs.slice().sort(by)[0];
+  if(contactLevel(w.gap, R.tau)===0) return '📏 Bien posée sur les lignes !';
+  const up=w.gap>0; // le tracé est plus bas que la ligne
+  if(!w.visible){ // niveaux 3-4 : proportions
+    if(w.line==='asc') return up? '📏 Ta boucle est un peu courte : monte plus haut !' : '📏 Ta boucle est un peu trop grande';
+    if(w.line==='x') return up? '📏 Le ventre de ta lettre est un peu petit' : '📏 Le ventre de ta lettre est un peu grand';
+    if(w.line==='desc') return up? '📏 Descends un peu plus bas sous la ligne' : '📏 Ta queue descend un peu trop bas';
+  }
+  if(w.line==='base') return up? '📏 Ta lettre passe sous la ligne rouge : remonte-la !' : '📏 Ta lettre flotte : pose-la sur la ligne rouge !';
+  if(w.line==='x') return up? '📏 Monte jusqu\'à la ligne bleue !' : '📏 Trop haut : arrête-toi à la ligne bleue';
+  if(w.line==='asc') return up? '📏 Monte jusqu\'à la ligne du haut !' : '📏 Trop grande : arrête-toi à la ligne du haut';
+  return up? '📏 Ne descends pas si bas !' : '📏 Descends jusqu\'à la ligne du bas !';
 }
 // Recalage (niveaux 3 et 4) : échelle depuis la ligne de base + décalage horizontal (moindres carrés), appariement d'abord le long du tracé, puis par DTW (respecte l'ordre)
 function fitScaleMove(strokesKid, ref, L){
@@ -738,6 +830,7 @@ function showResult(R, quick){
   const spans=$('stars').children; [...spans].forEach(s=>s.classList.remove('on'));
   const msgs=['On réessaie ? 💪','Bien essayé ! 🙂','Bravo ! 😃','Super champion ! 🏆'];
   $('msg').textContent=msgs[st];
+  $('lineTip').textContent= PR.diagLines? lineTip(R) : '';
   const rows=critRows(R.crit), colr=v=>v>=.8?'#22c55e':v>=.5?'#f59e0b':'#ef4444';
   $('crit').innerHTML=rows.map(r=>`<div><span>${r[0]}</span><small>${r[1]}</small><div class="bar"><i style="background:${colr(r[2])}"></i></div></div>`).join('');
   const bars=[...$('crit').querySelectorAll('.bar i')];
