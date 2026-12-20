@@ -368,15 +368,14 @@ const PARAM_SCHEMA=[
   ['bonusN','Nombre de lettres ✨','n',0,5,1], ['bonusX','Multiplicateur ✨','n',1,5,0.5],
   ['tiredN','Essais de suite avant 🥱','n',2,10,1],
   ['Recalage (niveaux 2 à 4)'],
-  ['l2Scale','Niv. 2 : écart de taille permis (0.25 = ±25 %)','n',0,0.8,0.05], ['l2Move','Niv. 2 : décalage permis (× hauteur du a)','n',0,2,0.05],
-  ['l34Scale','Niv. 3-4 : taille permise (2 = de ½ à ×2)','n',1.2,4,0.1], ['l34Base','Niv. 3-4 : écart toléré à la ligne rouge (× hauteur du a)','n',0,0.5,0.01],
+  ['l4Scale','Niv. 4 : écart de taille permis (0.2 = ±20 %)','n',0,0.8,0.05], ['l4Base','Niv. 4 : écart toléré à la ligne rouge (× hauteur du a)','n',0,0.5,0.01],
 ];
 const PARAM_DEFAULTS={ scoreV:2, defV:3, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
   start:true, startR:2.2, pulse:true, diamonds:true, diamondS:1.6, nums:true, badgeR:2, badgeOff:4,
   arrows:true, arrowS:2.4, arrowW:1.0, arrowMax:2, arrowOp:0.7, kidW:2.4,
   diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:true, margin:0.05,
   tol:1.0, sev:1.0, star1:50, star2:75, star3:90, debug:false,
-  winScore:75, winCount:3, startFam:1, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l2Scale:0.25, l2Move:0.4, l34Scale:2, l34Base:0.12 };
+  winScore:75, winCount:3, startFam:1, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l4Scale:0.2, l4Base:0.05 };
 let PR={...PARAM_DEFAULTS}; try{ const sp=JSON.parse(localStorage.getItem('liee-jeu-params'))||{};
   // Barème v2 (recalibrage déc. 2026) : on oublie l'ancien exposant et les anciens seuils d'étoiles enregistrés.
   if(sp.scoreV!==2){ delete sp.curve; delete sp.star1; delete sp.star2; delete sp.star3; }
@@ -599,10 +598,13 @@ function scoreAttempt(c, strokesKid, L){
   // référence ordonnée (toutes étapes bout à bout) + infos de traits
   const ref=[]; const refStrokeStart=[];
   M.strokes.forEach(S=>{ refStrokeStart.push(ref.length); S.steps.forEach(st=>{ const p=stepPoints(st,h); ref.push(...(ref.length&&refStrokeStart[refStrokeStart.length-1]!==ref.length? p.slice(1):p)); }); });
-  // Niveaux 2 à 4 : on recale le tracé sur la lettre (taille + position, pas de rotation) avant de noter
+  // Recalage selon le niveau :
+  //  1 à 3 : aucun — le tracé est comparé tel quel, il doit suivre les repères (pointillés, lignes, point de départ).
+  //  4 (page blanche, ligne rouge seule) : décalage horizontal libre, taille un peu ajustée depuis la ligne rouge,
+  //    hauteur bloquée : une lettre qui flotte ou qui passe sous la ligne perd des points.
   let T=null;
   if((L||1)>=2 && strokesKid.some(s=>s.length>1)){
-    T=fitScaleMove(strokesKid, ref, L);
+    T= L>=4? fitScaleMove(strokesKid, ref, L) : {s:1, tx:0, ty:0}; // identité aux niveaux 2-3 (le fantôme du diagnostic reste en place)
     strokesKid=strokesKid.map(s=>{ const o=s.map(q=> q.length>2? [T.s*q[0]+T.tx, T.s*q[1]+T.ty, q[2]] : [T.s*q[0]+T.tx, T.s*q[1]+T.ty]); if(s.endT) o.endT=s.endT; return o; });
   }
   const kidPts=[]; strokesKid.forEach(s=>{ const r= s.length>1? resample(s,h) : s.map(q=>q.slice()); kidPts.push(...r); });
@@ -682,20 +684,19 @@ function dtwMean(A,B){ // DTW classique, coût moyen le long du chemin
   }
   return prev[m]/Math.max(1,prevL[m]);
 }
-// Recalage : échelle uniforme + translation (moindres carrés), appariement d'abord le long du tracé, puis par DTW (respecte l'ordre)
+// Recalage (niveau 4) : échelle depuis la ligne de base + décalage horizontal (moindres carrés), appariement d'abord le long du tracé, puis par DTW (respecte l'ordre)
 function fitScaleMove(strokesKid, ref, L){
   const u=U(), xh=XH(), K=[];
   strokesKid.forEach(s=>{ const q=s.map(p=>[p[0],p[1]]); K.push(...(q.length>1? resample(q,u*0.02) : q)); });
   const Rr=ref.filter((p,i)=>i%2===0);
   if(K.length<3 || Rr.length<3) return {s:1,tx:0,ty:0};
-  const smin= L===2? 1/(1+PR.l2Scale) : 1/PR.l34Scale, smax= L===2? 1+PR.l2Scale : PR.l34Scale;
-  const move= L===2? PR.l2Move*xh : Infinity;
-  // Niveaux 3-4 : la ligne rouge est affichée, la lettre doit être posée dessus.
+  const smin=1/(1+PR.l4Scale), smax=1+PR.l4Scale;
+  // Niveau 4 : la ligne rouge est affichée, la lettre doit être posée dessus.
   // On ne cherche que la taille (agrandissement depuis la ligne de base) et le décalage horizontal : la hauteur n'est pas recalée.
-  // Petite marge (PR.l34Base × hauteur du a) : un tracé à peine au-dessus ou au-dessous de la ligne n'est pas pénalisé.
+  // Petite marge (PR.l4Base × hauteur du a) : un tracé à peine au-dessus ou au-dessous de la ligne n'est pas pénalisé.
   const solveBase=pairs=>{
     let kx=0,ky=0,rx=0,ry=0; for(const [k,r] of pairs){ kx+=k[0]; ky+=k[1]; rx+=r[0]; ry+=r[1]; } const n=pairs.length; kx/=n; ky/=n; rx/=n; ry/=n;
-    const slack=(PR.l34Base||0)*xh; let ty=0, sc=1;
+    const slack=(PR.l4Base||0)*xh; let ty=0, sc=1;
     for(let it=0; it<3; it++){
       let num=0, den=0; for(const [k,r] of pairs){ num+=(k[0]-kx)*(r[0]-rx)+k[1]*(r[1]-ty); den+=(k[0]-kx)**2+k[1]**2; }
       sc= den>1e-6? num/den : 1; sc=Math.max(smin, Math.min(smax, sc));
@@ -703,15 +704,7 @@ function fitScaleMove(strokesKid, ref, L){
     }
     return {s:sc, tx:rx-sc*kx, ty};
   };
-  const solve= L>=3? solveBase : pairs=>{
-    let kx=0,ky=0,rx=0,ry=0; for(const [k,r] of pairs){ kx+=k[0]; ky+=k[1]; rx+=r[0]; ry+=r[1]; } const n=pairs.length; kx/=n; ky/=n; rx/=n; ry/=n;
-    let num=0, den=0; for(const [k,r] of pairs){ num+=(k[0]-kx)*(r[0]-rx)+(k[1]-ky)*(r[1]-ry); den+=(k[0]-kx)**2+(k[1]-ky)**2; }
-    let sc= den>1e-6? num/den : 1; sc=Math.max(smin, Math.min(smax, sc));
-    // déplacement du centre du tracé : borné au niveau 2
-    let dx=rx-sc*kx, dy=ry-sc*ky; let mx=dx+(sc-1)*kx, my=dy+(sc-1)*ky; const m=Math.hypot(mx,my);
-    if(m>move){ mx*=move/m; my*=move/m; dx=mx-(sc-1)*kx; dy=my-(sc-1)*ky; }
-    return {s:sc, tx:dx, ty:dy};
-  };
+  const solve=solveBase;
   let T=solve(K.map((p,i)=>[p, Rr[Math.round(i*(Rr.length-1)/Math.max(1,K.length-1))]]));
   for(let it=0; it<3; it++){
     const KT=K.map(p=>[T.s*p[0]+T.tx, T.s*p[1]+T.ty]);
