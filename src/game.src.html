@@ -67,12 +67,12 @@
   #parent.show{display:flex}
   #parent .box{background:#fff;border-radius:18px;padding:14px 16px 18px;width:min(94vw,520px);font-size:15px;max-height:92vh;overflow:auto}
   #cfgTabs button{font-size:14px!important;padding:7px 9px!important} #cfgTabs{flex-wrap:nowrap!important;position:sticky;top:-14px;background:#fff;padding:4px 0 8px;z-index:2;flex-wrap:wrap}
-  #paneStyle{font-size:13px} #paneStyle details{border:1px solid #eee;border-radius:12px;margin:6px 0;padding:0 10px}
-  #paneStyle summary{font-weight:800;color:#5b21b6;padding:9px 0;cursor:pointer;font-size:14px}
-  #paneStyle label{display:grid!important;grid-template-columns:1fr 110px 38px;gap:6px;align-items:center;margin:6px 0!important}
-  #paneStyle label.ck{display:flex!important} #paneStyle output{font:11px ui-monospace,Menlo,monospace;text-align:right}
-  #paneStyle textarea{width:100%;height:110px;font:11px ui-monospace,Menlo,monospace}
-  #paneStyle input[type=range]{width:100%}
+  #paneCfg{font-size:13px} #paneCfg details{border:1px solid #eee;border-radius:12px;margin:6px 0;padding:0 10px}
+  #paneCfg summary{font-weight:800;color:#5b21b6;padding:9px 0;cursor:pointer;font-size:14px}
+  #paneCfg #tuneBody label{display:grid!important;grid-template-columns:1fr 110px 38px;gap:6px;align-items:center;margin:6px 0!important}
+  #paneCfg #tuneBody label.ck{display:flex!important} #paneCfg output{font:11px ui-monospace,Menlo,monospace;text-align:right}
+  #paneCfg textarea{width:100%;height:110px;font:11px ui-monospace,Menlo,monospace}
+  #paneCfg input[type=range]{width:100%}
   .about p{line-height:1.45;margin:6px 0} .about h3{margin:4px 0 6px} .about h4{margin:12px 0 2px} .about a{color:#7c3aed} .about .ver{color:#9a8f80;font-size:12px;margin-top:14px;text-align:center}
   .tabs2{display:flex;gap:4px;margin-bottom:10px} .tabs2 button{font-weight:800;border-radius:10px!important;border:2px solid #e8dfcf!important;background:#fff;color:var(--ink)} .tabs2 button.sel{border-color:#7c3aed!important;background:#efe7ff!important}
   #parent .sec{border:1px solid #eee;border-radius:12px;padding:8px 10px;margin:6px 0 10px}
@@ -245,24 +245,24 @@
 </div>
 
 <div id="parent"><div class="box">
-  <div class="tabs2" id="cfgTabs"><button class="sel" data-pane="paneGen">⚙︎ Général</button><button data-pane="paneStyle">🎨 Style</button><button data-pane="paneAbout">ℹ️ À propos</button><span style="flex:1"></span><button id="closeParent" aria-label="Fermer">✕</button></div>
-  <div class="pane" id="paneGen">
-  <div class="sec"><b>💾 Sauvegarde</b>
-    <div style="font-size:13px;color:#6b6b6b;margin:4px 0 6px">Progression, records, pièces et réglages dans un fichier, pour changer de téléphone ou d'adresse.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="backupOut">📤 Exporter</button><button id="backupInBtn">📥 Charger une sauvegarde</button></div>
-    <input type="file" id="backupFile" accept=".json,application/json" style="display:none">
-    <div id="backupMsg" style="margin-top:6px;font-size:14px"></div></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-    <label style="margin:0" class="btn"><button onclick="document.getElementById('importFile').click()">📥 Charger des lettres (.json)</button></label>
-    <button id="resetCoins">Remettre les pièces à 0</button>
-  </div>
-  <div style="margin-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><button class="linkbtn" id="resetAllBtn">🔄 Tout remettre à 0…</button><button class="linkbtn" id="resetRecBtn">Effacer tous les records…</button></div>
-  <input type="file" id="importFile" accept=".json,application/json" style="display:none">
-  <div id="importMsg" style="margin-top:8px;font-size:14px"></div>
-  </div>
-  <div class="pane" id="paneStyle" style="display:none">
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button id="tuneCopy">📋 Copier les paramètres</button><button id="tuneReset">↺ Valeurs par défaut</button></div>
+  <div class="tabs2" id="cfgTabs"><button class="sel" data-pane="paneCfg">⚙︎ Réglages</button><button data-pane="paneAbout">ℹ️ À propos</button><span style="flex:1"></span><button id="closeParent" aria-label="Fermer">✕</button></div>
+  <div class="pane" id="paneCfg">
+    <details class="cfg"><summary>💾 Sauvegarde</summary>
+      <div style="font-size:13px;color:#6b6b6b;margin:0 0 6px">Progression, records, pièces et réglages dans un fichier, pour changer de téléphone ou d'adresse.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="backupOut">📤 Exporter</button><button id="backupInBtn">📥 Charger une sauvegarde</button></div>
+      <input type="file" id="backupFile" accept=".json,application/json" style="display:none">
+      <div id="backupMsg" style="margin:6px 0;font-size:14px"></div>
+      <div style="margin:6px 0 10px"><button onclick="document.getElementById('importFile').click()">✏️ Charger des tracés de lettres (.json)</button></div>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+      <div id="importMsg" style="margin-bottom:8px;font-size:14px"></div>
+    </details>
+    <details class="cfg"><summary>✨ Effets de trait</summary><div id="fxSlot" style="padding-bottom:8px"></div></details>
     <div id="tuneBody"></div>
+    <details class="cfg"><summary>🔄 Remise à zéro</summary>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button id="tuneReset">↺ Réglages par défaut</button><button id="resetCoins">Remettre les pièces à 0</button></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="linkbtn" id="resetAllBtn">🔄 Tout remettre à 0…</button><button class="linkbtn" id="resetRecBtn">Effacer tous les records…</button></div>
+      <div style="margin-bottom:8px"><button id="tuneCopy">📋 Copier les paramètres</button></div>
+    </details>
   </div>
   <div class="pane about" id="paneAbout" style="display:none">
     <h3>✍️ Les lettres liées</h3>
@@ -370,7 +370,7 @@ const PARAM_SCHEMA=[
   ['startFam','Familles ouvertes au départ','n',1,5,1], ['allOpen','Tout débloquer (pour tester)','b'],
   ['bonusN','Nombre de lettres ✨','n',0,5,1], ['bonusX','Multiplicateur ✨','n',1,5,0.5],
   ['tiredN','Essais de suite avant 🥱','n',2,10,1],
-  ['Recalage (niveaux 2 à 4)'],
+  ['Recalage (niveaux 3 et 4)'],
   ['l4Size','Niv. 3-4 : taille permise (4 = de ¼ à ×4)','n',1,6,0.1], ['l4Base','Niv. 3-4 : écart toléré à la ligne rouge (× hauteur du a)','n',0,0.5,0.01],
 ];
 const PARAM_DEFAULTS={ scoreV:2, defV:3, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
@@ -921,11 +921,11 @@ function holdToOpen(btn, open, ms=2000){
   ['pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,stop));
   btn.addEventListener('contextmenu',e=>e.preventDefault());
 }
-holdToOpen($('gearBtn'), ()=>$('parent').classList.add('show'));
+holdToOpen($('gearBtn'), ()=>{ buildTune(); $('parent').classList.add('show'); });
 $('closeParent').onclick=()=>{ $('parent').classList.remove('show'); render(); };
 // Un seul panneau de réglages, deux onglets : Général (ici) et 🎨 Style et score (tiroir latéral, pour voir la lettre changer en direct)
 function cfgTab(id){ document.querySelectorAll('#cfgTabs [data-pane]').forEach(b=>b.classList.toggle('sel', b.dataset.pane===id));
-  document.querySelectorAll('#parent .pane').forEach(p=>p.style.display= p.id===id? '' : 'none'); if(id==='paneStyle') buildTune(); }
+  document.querySelectorAll('#parent .pane').forEach(p=>p.style.display= p.id===id? '' : 'none'); if(id==='paneCfg') buildTune(); }
 document.querySelectorAll('#cfgTabs [data-pane]').forEach(b=>b.onclick=()=>cfgTab(b.dataset.pane));
 // --- Sauvegarde : export / import de tout l'état du jeu (sauf les lettres personnalisées)
 const BACKUP_KEYS=['liee-jeu-v1','liee-jeu-prog','liee-jeu-records','liee-jeu-params','liee-jeu-fx-cfg','liee-jeu-fx'];
@@ -979,7 +979,7 @@ $('tuneCopy').onclick=()=>{
   const changed={}; for(const k in PR) if(PR[k]!==PARAM_DEFAULTS[k]) changed[k]=PR[k];
   const txt=JSON.stringify({params:PR, modifies:changed}, null, 1);
   const done=ok=>{ const b=$('tuneCopy'); b.textContent= ok? '✓ Copié !' : 'Copie ci-dessous ⬇'; setTimeout(()=>b.textContent='📋 Copier les paramètres',1800); };
-  let ta=$('tuneTxt'); if(!ta){ ta=document.createElement('textarea'); ta.id='tuneTxt'; ta.readOnly=true; $('tuneBody').before(ta); }
+  let ta=$('tuneTxt'); if(!ta){ ta=document.createElement('textarea'); ta.id='tuneTxt'; ta.readOnly=true; $('tuneCopy').after(ta); }
   ta.value=txt;
   try{ navigator.clipboard.writeText(txt).then(()=>done(true), ()=>{ ta.select(); done(false); }); }catch(e){ ta.select(); done(false); }
 };
@@ -1495,11 +1495,11 @@ function fxBtnUpd(){ const b=$('fxBtn'); if(!b) return; const f=FX_LIST.find(x=>
   b.onclick=()=>{ const A=fxAvail(), i=A.findIndex(x=>x[0]===FX), n=A[(i+1)%A.length]; fxSetFx(n[0]); toast(n[1]+' '+n[2]); if(n[0]!=='rail') fxSound(n[0]); };
   $('stage').appendChild(b); fxBtnUpd();
   // section dans les réglages parents
-  const box=$('parent').querySelector('.box'), anchor=$('resetAllBtn').parentNode;
+  const slot=$('fxSlot');
   const sec=document.createElement('div'); sec.id='fxCfg';
   sec.innerHTML=`<label><input type="checkbox" id="fxOn"> <b>Activer les effets de trait</b></label><div id="fxOk">`+
     FX_LIST.filter(f=>f[0]!=='none').map(f=>`<label><input type="checkbox" data-fx="${f[0]}"> ${f[1]} ${f[2]}</label>`).join('')+`</div>`;
-  anchor.parentNode.insertBefore(sec, anchor);
+  slot.appendChild(sec);
   const on=$('fxOn'), ok=$('fxOk');
   const sync=()=>{ on.checked=FXCFG.on; ok.style.display=FXCFG.on?'block':'none';
     ok.querySelectorAll('input').forEach(i=>i.checked=!!FXCFG.ok[i.dataset.fx]); };
