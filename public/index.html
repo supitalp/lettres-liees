@@ -78,7 +78,10 @@
   .lic{display:block;color:var(--ink)}
   #parent{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:30}
   #parent.show{display:flex}
-  #parent .box{background:#fff;border-radius:18px;padding:18px;width:min(92vw,420px);font-size:15px}
+  #parent .box{background:#fff;border-radius:18px;padding:18px;width:min(92vw,420px);font-size:15px;max-height:92vh;overflow:auto}
+  .tabs2{display:flex;gap:4px;margin-bottom:10px} .tabs2 button{font-weight:800;border-radius:10px!important;border:2px solid #e8dfcf!important;background:#fff;color:var(--ink)} .tabs2 button.sel{border-color:#7c3aed!important;background:#efe7ff!important}
+  #tune .tabs2{margin:0}
+  #parent .sec{border:1px solid #eee;border-radius:12px;padding:8px 10px;margin:6px 0 10px}
   #parent label{display:flex;gap:8px;align-items:center;margin:8px 0}
   #parent button{font-size:15px;padding:8px 12px;border-radius:10px;border:1px solid #ddd;background:#fff}
   /* ===== RECORDS PAR LETTRE ===== */
@@ -227,7 +230,6 @@
     <div class="letters" id="letters"></div>
     <button class="gear mapb" id="mapBtn" title="Carte des lettres" aria-label="Carte des lettres">🗺️</button>
     <div class="coins" id="coins">🪙 0</div>
-    <button class="gear" id="tuneBtn" title="Réglages visuels" aria-label="Réglages visuels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.4 17 3 12 3z"/><circle cx="7.5" cy="10.5" r="1.3" fill="#f582ae" stroke="none"/><circle cx="10.5" cy="7" r="1.3" fill="#3b82f6" stroke="none"/><circle cx="15" cy="7.5" r="1.3" fill="#22c55e" stroke="none"/></svg></button>
     <button class="gear" id="gearBtn" title="Réglages (parents)" aria-label="Réglages parents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
   <div class="levels" id="levels"></div>
@@ -253,7 +255,7 @@
 </div>
 
 <div id="tune">
-  <div class="th"><b>🎨 Réglages visuels</b>
+  <div class="th"><div class="tabs2"><button id="tabGen1">⚙︎ Général</button><button class="sel">🎨 Style et score</button></div><span style="flex:1"></span>
     <button id="tuneCopy">📋 Copier les paramètres</button>
     <button id="tuneReset">↺ Défauts</button>
     <button id="tuneClose">✕</button></div>
@@ -261,8 +263,12 @@
 </div>
 
 <div id="parent"><div class="box">
-  <b>Réglages parents</b>
-  <div style="margin:8px 0">Les options d'affichage et de score sont dans 🎨 (en haut).</div>
+  <div class="tabs2"><button class="sel">⚙︎ Général</button><button id="tabStyle">🎨 Style et score</button></div>
+  <div class="sec"><b>💾 Sauvegarde</b>
+    <div style="font-size:13px;color:#6b6b6b;margin:4px 0 6px">Progression, records, pièces et réglages dans un fichier, pour changer de téléphone ou d'adresse.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="backupOut">📤 Exporter</button><button id="backupInBtn">📥 Charger une sauvegarde</button></div>
+    <input type="file" id="backupFile" accept=".json,application/json" style="display:none">
+    <div id="backupMsg" style="margin-top:6px;font-size:14px"></div></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
     <label style="margin:0" class="btn"><button onclick="document.getElementById('importFile').click()">📥 Charger des lettres (.json)</button></label>
     <button id="resetCoins">Remettre les pièces à 0</button>
@@ -922,6 +928,32 @@ function holdToOpen(btn, open, ms=2000){
 }
 holdToOpen($('gearBtn'), ()=>$('parent').classList.add('show'));
 $('closeParent').onclick=()=>{ $('parent').classList.remove('show'); render(); };
+// Un seul panneau de réglages, deux onglets : Général (ici) et 🎨 Style et score (tiroir latéral, pour voir la lettre changer en direct)
+$('tabStyle').onclick=()=>{ $('parent').classList.remove('show'); buildTune(); $('tune').classList.add('show'); };
+$('tabGen1').onclick=()=>{ $('tune').classList.remove('show'); $('parent').classList.add('show'); };
+// --- Sauvegarde : export / import de tout l'état du jeu (sauf les lettres personnalisées)
+const BACKUP_KEYS=['liee-jeu-v1','liee-jeu-prog','liee-jeu-records','liee-jeu-params','liee-jeu-fx-cfg','liee-jeu-fx'];
+$('backupOut').onclick=()=>{
+  const data={}; BACKUP_KEYS.forEach(k=>{ const v=localStorage.getItem(k); if(v!==null) data[k]=v; });
+  const d=new Date(), stamp=d.toISOString().slice(0,10);
+  const blob=new Blob([JSON.stringify({format:'lettres-liees-sauvegarde/1', date:d.toISOString(), from:location.host, data},null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`lettres-liees-sauvegarde-${stamp}.json`;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+  $('backupMsg').textContent='✓ Fichier enregistré dans Téléchargements';
+};
+let backupPending=null;
+$('backupInBtn').onclick=()=>{
+  if(backupPending){ // 2e appui : on remplace
+    BACKUP_KEYS.forEach(k=>localStorage.removeItem(k));
+    for(const [k,v] of Object.entries(backupPending)) if(BACKUP_KEYS.includes(k)) localStorage.setItem(k,v);
+    $('backupMsg').textContent='✓ Sauvegarde chargée, redémarrage…'; setTimeout(()=>location.reload(),600); return; }
+  $('backupFile').value=''; $('backupFile').click(); };
+$('backupFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{
+  try{ const d=JSON.parse(t); if(d.format!=='lettres-liees-sauvegarde/1' || !d.data) throw 0;
+    backupPending=d.data; const n=(()=>{ try{ return Object.keys(JSON.parse(d.data['liee-jeu-records']||'{}').recs||{}).length; }catch(_){ return 0; } })();
+    $('backupMsg').textContent=`Sauvegarde du ${(d.date||'').slice(0,10)} (${n} records). Elle remplacera la progression actuelle : appuie encore sur « Charger » pour confirmer.`;
+    $('backupInBtn').textContent='⚠️ Oui, remplacer';
+  }catch(_){ $('backupMsg').textContent='❌ Ce fichier n\'est pas une sauvegarde du jeu'; } }); };
 $('resetCoins').onclick=()=>{ const b=$('resetCoins'); if(b.dataset.sure){ save.coins=0; save.best={}; persist(); renderLetters(); b.textContent='Remis à 0 ✓'; delete b.dataset.sure; } else { b.dataset.sure=1; b.textContent='Sûr ? Appuie encore'; } };
 
 // ======================= Panneau 🎨 (provisoire) =======================
@@ -942,7 +974,6 @@ let tuneTimer=null;
 function applyParams(){ clearTimeout(tuneTimer); tuneTimer=setTimeout(()=>{
   if(!isOpen(cur)) cur=order()[0]; curLv=Math.min(curLv, maxLv(cur)); pickBonus(null); progPersist();
   if(lastR){ const m=lastR.mults; lastR=scoreAttempt(cur, kid, curLv); lastR.mults=m; render(); showResult(lastR, true); } else render(); }, 30); }
-holdToOpen($('tuneBtn'), ()=>{ buildTune(); $('tune').classList.add('show'); });
 $('tuneClose').onclick=()=>$('tune').classList.remove('show');
 $('tuneReset').onclick=()=>{ PR={...PARAM_DEFAULTS}; saveParams(); buildTune(); applyParams(); };
 $('tuneCopy').onclick=()=>{
@@ -1494,7 +1525,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
 // Version affichée dans les réglages parents (⚙︎), pour vérifier quelle version tourne sur le téléphone
 addEventListener('load', () => { const box = document.querySelector('#parent .box'); if (!box) return;
   const v = document.createElement('div'); v.style.cssText = 'margin-top:12px;font-size:12px;color:#9a8f80;text-align:center';
-  v.textContent = 'Version du ' + "20.12.2026 15:03" + ' · ' + location.host; box.appendChild(v); });
+  v.textContent = 'Version du ' + "20.12.2026 15:20" + ' · ' + location.host; box.appendChild(v); });
 </script>
 </body>
 </html>
