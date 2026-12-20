@@ -983,9 +983,11 @@ function openRecModal(c, L, total, prev){
   $('recSub').textContent = prev ? `Lettre « ${c} »${lv} : ${total} pts (avant : ${prev.score}, ${prev.name})` : `Premier record de la lettre « ${c} »${lv} : ${total} pts`;
   const box=$('recNames'); box.innerHTML='';
   const key=recKey(c,L);
-  REC.names.forEach(n=>{ const b=document.createElement('button'); b.textContent=n; if(n===REC.last) b.className='last'; b.onclick=()=>saveRecord(key,total,n); box.appendChild(b); });
+  const sel= REC.names.includes(REC.last)? REC.last : REC.names[0]; // joueur sélectionné par défaut
+  REC.names.forEach(n=>{ const b=document.createElement('button'); b.textContent=n; if(n===sel) b.className='last'; b.onclick=()=>saveRecord(key,total,n); box.appendChild(b); });
   $('recNew').value='';
-  $('recNewOk').onclick=()=>{ const n=$('recNew').value.trim(); if(!n){ wiggle($('recNew')); return; } saveRecord(key,total,n); };
+  // OK avec le champ vide = on valide le joueur déjà sélectionné (le dernier détenteur) ; un prénom tapé a priorité
+  $('recNewOk').onclick=()=>{ const n=$('recNew').value.trim() || sel || ''; if(!n){ wiggle($('recNew')); return; } saveRecord(key,total,n); };
   $('recNew').onkeydown=e=>{ if(e.key==='Enter') $('recNewOk').click(); };
   $('recModal').classList.add('show');
 }
