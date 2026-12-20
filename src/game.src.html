@@ -364,14 +364,14 @@ const PARAM_SCHEMA=[
   ['bonusN','Nombre de lettres ✨','n',0,5,1], ['bonusX','Multiplicateur ✨','n',1,5,0.5],
   ['tiredN','Essais de suite avant 🥱','n',2,10,1],
   ['Recalage (niveaux 2 à 4)'],
-  ['l4Scale','Niv. 3-4 : écart de taille permis (0.2 = ±20 %)','n',0,0.8,0.05], ['l4Base','Niv. 3-4 : écart toléré à la ligne rouge (× hauteur du a)','n',0,0.5,0.01],
+  ['l4Size','Niv. 3-4 : taille permise (4 = de ¼ à ×4)','n',1,6,0.1], ['l4Base','Niv. 3-4 : écart toléré à la ligne rouge (× hauteur du a)','n',0,0.5,0.01],
 ];
 const PARAM_DEFAULTS={ scoreV:2, defV:3, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
   start:true, startR:2.2, pulse:true, diamonds:true, diamondS:1.6, nums:true, badgeR:2, badgeOff:4,
   arrows:true, arrowS:2.4, arrowW:1.0, arrowMax:2, arrowOp:0.7, kidW:2.4,
   diagInk:true, diagMissed:true, missedR:1.3, diagHideHelp:true, margin:0.05,
   tol:1.0, sev:1.0, star1:50, star2:75, star3:90, debug:false,
-  winScore:75, winCount:3, startFam:1, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l4Scale:0.2, l4Base:0.05 };
+  winScore:75, winCount:3, startFam:1, allOpen:false, bonusN:2, bonusX:2, tiredN:5, l4Size:4, l4Base:0.05 };
 let PR={...PARAM_DEFAULTS}; try{ const sp=JSON.parse(localStorage.getItem('liee-jeu-params'))||{};
   // Barème v2 (recalibrage déc. 2026) : on oublie l'ancien exposant et les anciens seuils d'étoiles enregistrés.
   if(sp.scoreV!==2){ delete sp.curve; delete sp.star1; delete sp.star2; delete sp.star3; }
@@ -687,7 +687,7 @@ function fitScaleMove(strokesKid, ref, L){
   strokesKid.forEach(s=>{ const q=s.map(p=>[p[0],p[1]]); K.push(...(q.length>1? resample(q,u*0.02) : q)); });
   const Rr=ref.filter((p,i)=>i%2===0);
   if(K.length<3 || Rr.length<3) return {s:1,tx:0,ty:0};
-  const smin=1/(1+PR.l4Scale), smax=1+PR.l4Scale;
+  const smin=1/PR.l4Size, smax=PR.l4Size;
   // Niveaux 3-4 : la ligne rouge est affichée, la lettre doit être posée dessus.
   // On ne cherche que la taille (agrandissement depuis la ligne de base) et le décalage horizontal : la hauteur n'est pas recalée.
   // Petite marge (PR.l4Base × hauteur du a) : un tracé à peine au-dessus ou au-dessous de la ligne n'est pas pénalisé.

@@ -1,6 +1,6 @@
 // Service worker : le jeu marche hors ligne une fois ouvert une première fois.
 // Réseau d'abord (pour avoir toujours la dernière version), copie en cache si pas de connexion.
-const CACHE = 'lettres-liees-d4ca04a98e';
+const CACHE = 'lettres-liees-c397351507';
 const FILES = ['./', 'index.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png',
   'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
