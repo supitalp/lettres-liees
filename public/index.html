@@ -368,7 +368,7 @@ const PARAM_SCHEMA=[
   ['bonusN','Nombre de lettres ✨','n',0,5,1], ['bonusX','Multiplicateur ✨','n',1,5,0.5],
   ['tiredN','Essais de suite avant 🥱','n',2,10,1],
   ['Recalage (niveaux 2 à 4)'],
-  ['l4Scale','Niv. 4 : écart de taille permis (0.2 = ±20 %)','n',0,0.8,0.05], ['l4Base','Niv. 4 : écart toléré à la ligne rouge (× hauteur du a)','n',0,0.5,0.01],
+  ['l4Scale','Niv. 3-4 : écart de taille permis (0.2 = ±20 %)','n',0,0.8,0.05], ['l4Base','Niv. 3-4 : écart toléré à la ligne rouge (× hauteur du a)','n',0,0.5,0.01],
 ];
 const PARAM_DEFAULTS={ scoreV:2, defV:3, lines:true, lineW:0.6, band:true, bandK:0.9, bandColor:'#f1eef8', dots:true, dotW:1.7, dotGap:3.2, dotColor:'#a5a0bd',
   start:true, startR:2.2, pulse:true, diamonds:true, diamondS:1.6, nums:true, badgeR:2, badgeOff:4,
@@ -465,7 +465,8 @@ function render(){
     if(V.dots) el('path',{d,fill:'none',stroke:PR.dotColor,'stroke-width':sw*PR.dotW,'stroke-linecap':'round','stroke-dasharray':`${sw*0.1} ${sw*PR.dotGap}`},gm);
   })));
   if(helpOn && V.arrows) M.strokes.forEach(S=>S.steps.forEach(st=>addArrows(gm, stepPoints(st,u*0.01), sw)));
-  if(helpOn && !T) badges(M).forEach(b=>{
+  if(helpOn && !T) badges(M).forEach((b,i)=>{
+    if(V.onlyFirst && i>0) return; // niveau 3 : seulement le tout premier point de départ
     const p=b.p, k=b.k, col=k===0?'#22c55e':'#f59e0b';
     if(k>0 && V.firstOnly) return;
     if(k===0 && V.start){ const c=el('circle',{cx:p[0],cy:p[1],r:sw*PR.startR,fill:'#22c55e'},gm);
@@ -494,7 +495,7 @@ function renderStatus(pop){
 function levelView(L){
   if(L===1) return {lines:PR.lines, band:PR.band, dots:PR.dots, arrows:PR.arrows, nums:PR.nums, diamonds:PR.diamonds, start:PR.start, firstOnly:false};
   if(L===2) return {lines:true, band:false, dots:false, arrows:false, nums:PR.nums, diamonds:false, start:true, firstOnly:true};
-  if(L===3) return {lines:false, baseOnly:true, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:true, firstOnly:true};
+  if(L===3) return {lines:false, baseOnly:true, onlyFirst:true, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:true, firstOnly:true};
   return {lines:false, baseOnly:true, band:false, dots:false, arrows:false, nums:false, diamonds:false, start:false, firstOnly:true};
 }
 function drawGhost(M, g){
@@ -599,12 +600,12 @@ function scoreAttempt(c, strokesKid, L){
   const ref=[]; const refStrokeStart=[];
   M.strokes.forEach(S=>{ refStrokeStart.push(ref.length); S.steps.forEach(st=>{ const p=stepPoints(st,h); ref.push(...(ref.length&&refStrokeStart[refStrokeStart.length-1]!==ref.length? p.slice(1):p)); }); });
   // Recalage selon le niveau :
-  //  1 à 3 : aucun — le tracé est comparé tel quel, il doit suivre les repères (pointillés, lignes, point de départ).
-  //  4 (page blanche, ligne rouge seule) : décalage horizontal libre, taille un peu ajustée depuis la ligne rouge,
+  //  1 et 2 : aucun — le tracé est comparé tel quel, il doit suivre les repères (pointillés, lignes, point de départ).
+  //  3 et 4 (ligne rouge seule) : décalage horizontal libre, taille un peu ajustée depuis la ligne rouge,
   //    hauteur bloquée : une lettre qui flotte ou qui passe sous la ligne perd des points.
   let T=null;
   if((L||1)>=2 && strokesKid.some(s=>s.length>1)){
-    T= L>=4? fitScaleMove(strokesKid, ref, L) : {s:1, tx:0, ty:0}; // identité aux niveaux 2-3 (le fantôme du diagnostic reste en place)
+    T= L>=3? fitScaleMove(strokesKid, ref, L) : {s:1, tx:0, ty:0}; // identité au niveau 2 (le fantôme du diagnostic reste en place)
     strokesKid=strokesKid.map(s=>{ const o=s.map(q=> q.length>2? [T.s*q[0]+T.tx, T.s*q[1]+T.ty, q[2]] : [T.s*q[0]+T.tx, T.s*q[1]+T.ty]); if(s.endT) o.endT=s.endT; return o; });
   }
   const kidPts=[]; strokesKid.forEach(s=>{ const r= s.length>1? resample(s,h) : s.map(q=>q.slice()); kidPts.push(...r); });
@@ -684,14 +685,14 @@ function dtwMean(A,B){ // DTW classique, coût moyen le long du chemin
   }
   return prev[m]/Math.max(1,prevL[m]);
 }
-// Recalage (niveau 4) : échelle depuis la ligne de base + décalage horizontal (moindres carrés), appariement d'abord le long du tracé, puis par DTW (respecte l'ordre)
+// Recalage (niveaux 3 et 4) : échelle depuis la ligne de base + décalage horizontal (moindres carrés), appariement d'abord le long du tracé, puis par DTW (respecte l'ordre)
 function fitScaleMove(strokesKid, ref, L){
   const u=U(), xh=XH(), K=[];
   strokesKid.forEach(s=>{ const q=s.map(p=>[p[0],p[1]]); K.push(...(q.length>1? resample(q,u*0.02) : q)); });
   const Rr=ref.filter((p,i)=>i%2===0);
   if(K.length<3 || Rr.length<3) return {s:1,tx:0,ty:0};
   const smin=1/(1+PR.l4Scale), smax=1+PR.l4Scale;
-  // Niveau 4 : la ligne rouge est affichée, la lettre doit être posée dessus.
+  // Niveaux 3-4 : la ligne rouge est affichée, la lettre doit être posée dessus.
   // On ne cherche que la taille (agrandissement depuis la ligne de base) et le décalage horizontal : la hauteur n'est pas recalée.
   // Petite marge (PR.l4Base × hauteur du a) : un tracé à peine au-dessus ou au-dessous de la ligne n'est pas pénalisé.
   const solveBase=pairs=>{
