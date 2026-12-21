@@ -1089,12 +1089,15 @@ const FAMILIES=[
   {ic:'🥣', name:'Les coupes', l:'iutjy'},
   {ic:'⭕', name:'Les rondes', l:'coadgq'},
   {ic:'🌉', name:'Les ponts', l:'mnp'},
-  {ic:'🚀', name:'Les défis', l:'srvwxz'} ];
+  {ic:'🚀', name:'Les défis', l:'srvwxz'},
+  {ic:'🎩', name:'Les accents', l:['é','è','ê','à']},
+  {ic:'🧩', name:'Les petits mots', l:['le','la','tu','on','ou','et','ni']},
+  {ic:'👑', name:'Les majuscules', l:['A','E','F','G','H','I']} ];
 let FAMS=null; // familles réduites aux lettres présentes ; les lettres hors liste vont dans la dernière
 function fams(){
   if(FAMS) return FAMS;
   const all=Object.keys(DATA.glyphs), used=new Set();
-  FAMS=FAMILIES.map(f=>({...f, letters:[...f.l].filter(c=>DATA.glyphs[c] && !used.has(c) && used.add(c))}));
+  FAMS=FAMILIES.map(f=>({...f, letters:(Array.isArray(f.l)? f.l : [...f.l]).filter(c=>DATA.glyphs[c] && !used.has(c) && used.add(c))}));
   const rest=all.filter(c=>!used.has(c)); if(rest.length) FAMS[FAMS.length-1].letters.push(...rest);
   FAMS=FAMS.filter(f=>f.letters.length); return FAMS;
 }
