@@ -220,7 +220,25 @@
   #tmLock{position:fixed;inset:0;z-index:27;display:none;align-items:center;justify-content:center;pointer-events:none}
   #tmLock.show{display:flex}
   #tmLock .box{background:#fff;border-radius:26px;padding:18px 20px;width:min(84vw,360px);text-align:center;box-shadow:0 8px 0 #cbd5e1;border:3px solid #e2e8f0}
-  #tmLock .e{font-size:64px;line-height:1.1} #tmLock h2{margin:6px 0 4px;font-size:24px} #tmLock .sub{font-size:17px;color:#5b5f8a}
+  #tmLock h2{margin:12px 0 4px;font-size:21px}
+  /* la sieste : les lettres bâillent, se penchent, ferment les yeux, puis la couverture monte */
+  #tmNap{position:relative;height:172px;border-radius:18px;overflow:hidden;background:linear-gradient(#1e2a5e,#3b4a8f);color:#fff;display:flex;justify-content:center;align-items:flex-end;gap:9px;padding-bottom:30px}
+  #tmNap .moon{position:absolute;right:14px;top:8px;font-size:34px;line-height:1;animation:napmoon 1.6s ease-out both}
+  @keyframes napmoon{from{transform:translateY(70px);opacity:0}to{transform:none;opacity:1}}
+  #tmNap .star{position:absolute;font-size:11px;color:#fde68a;animation:naptw 2.4s ease-in-out infinite alternate}
+  @keyframes naptw{from{opacity:.25}to{opacity:1}}
+  #tmNap .nl{position:relative;transform-origin:50% 70%;animation:napfall 1.8s ease-in-out both;animation-delay:var(--d)}
+  @keyframes napfall{0%{transform:none}25%{transform:scale(1.14,1.18)}45%{transform:scale(1)}60%{transform:rotate(calc(var(--r)*-.5))}100%{transform:rotate(var(--r)) translateY(5px)}}
+  #tmNap .nb{animation:napbreath 2.8s ease-in-out infinite;transform-origin:50% 75%;animation-delay:calc(var(--d) + 1.8s)}
+  @keyframes napbreath{50%{transform:scale(1.03,1.07)}}
+  #tmNap .nl .lic{color:var(--c)}
+  #tmNap .eyes{position:absolute;left:50%;width:30px;height:16px;margin:-8px 0 0 -15px;animation:napeyes .5s ease-out both;animation-delay:calc(var(--d) + 1.3s)}
+  #tmNap .yw{position:absolute;left:50%;font-size:27px;line-height:1;margin:-14px 0 0 -14px;opacity:0;animation:napyawn 1.4s ease-in-out both;animation-delay:var(--d)}
+  @keyframes napyawn{0%{opacity:0;transform:scale(.4)}25%,75%{opacity:1;transform:scale(1.15) rotate(-8deg)}100%{opacity:0;transform:scale(.9)}}
+  @keyframes napeyes{from{opacity:0}to{opacity:1}}
+  #tmNap .z{position:absolute;right:-4px;top:14px;font-weight:900;font-size:17px;color:#c7d2fe;opacity:0;animation:zz 2.8s ease-out infinite;animation-delay:calc(var(--d) + 2.2s)}
+  #tmNap .cover{position:absolute;left:-4%;right:-4%;bottom:-8px;height:66px;border-radius:26px 26px 0 0;background:repeating-linear-gradient(90deg,#f582ae 0 22px,#f9a8c6 22px 44px);border-top:11px solid #fff;animation:napcover 1.4s cubic-bezier(.3,1.3,.5,1) both;animation-delay:var(--cd)}
+  @keyframes napcover{from{transform:translateY(80px)}to{transform:none}} #tmLock .sub{font-size:17px;color:#5b5f8a}
   #tmTime{font-size:44px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
   #tmState{text-align:center;font-size:14px;color:#6b6b6b;margin-bottom:8px}
   #tmCfg .row{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:0 0 10px}
@@ -340,7 +358,7 @@
   </div>
 </div>
 <div id="tmMsg" role="status"></div>
-<div id="tmLock"><div class="box"><div class="e">⏰</div><h2>Le temps de jeu est fini !</h2><div class="sub">Bravo pour tes belles lettres.<br>À bientôt !</div></div></div>
+<div id="tmLock"><div class="box"><div id="tmNap"></div><h2>Chut… les lettres dorment !</h2><div class="sub">Le temps de jeu est fini.<br>Bravo, et à bientôt !</div></div></div>
 <div id="toast"></div>
 <div id="tiredFx"><div class="box">
   <div style="position:relative;display:inline-block"><span class="face">🥱</span><span class="lt2" id="tfLetter"></span>
@@ -1549,9 +1567,10 @@ function fxBtnUpd(){ const b=$('fxBtn'); if(!b) return; const f=FX_LIST.find(x=>
 // ======================= TIMER PARENTAL =======================
 // Réglé dans ⚙︎. L'heure de fin est enregistrée : fermer ou recharger l'app n'arrête ni le timer ni le blocage.
 // Phases : off → run → last (temps écoulé, on finit la lettre affichée) → locked (seul ⚙︎ répond).
-const TM_KEY='liee-jeu-timer', TM_PAUSE=5000; // ms pour regarder le dernier résultat avant le blocage
+const TM_KEY='liee-jeu-timer', TM_PAUSE=5000, // ms pour regarder le dernier résultat avant le blocage
+  TM_MAX=120000; // la dernière lettre doit être validée en 2 minutes, sinon le jeu se bloque quand même
 let TM={min:15, end:null, w5:false, w1:false}; try{ const t=JSON.parse(localStorage.getItem(TM_KEY)); if(t&&t.min>0) TM=Object.assign(TM,t); }catch(e){}
-let tmLastAt=0, tmPopAt=0, tmMsgT=null;
+let tmLastAt=0, tmLate=false, tmPopAt=0, tmMsgT=null;
 function tmPersist(){ try{ localStorage.setItem(TM_KEY, JSON.stringify(TM)); }catch(e){} }
 function tmLeft(){ return TM.end? Math.max(0, TM.end-Date.now()) : 0; }
 function tmFmt(ms){ const s=Math.ceil(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
@@ -1568,17 +1587,36 @@ function tmSetPhase(p){
   $('tmLock').classList.toggle('show', p==='locked');
   if(p==='last'||p==='locked') $('map').classList.remove('show');
   if(p!=='last') tmSay('');
-  if(p==='locked') stopDemo();
+  if(p==='locked'){ stopDemo(); if(!$('tmNap').children.length) tmNap(false); } else $('tmNap').innerHTML='';
   tmUI();
+}
+// 😴 la sieste : la lettre du moment et quelques lettres déjà ouvertes s'endorment l'une après l'autre
+function tmNap(sound){
+  const H=112, others=order().filter(c=>isOpen(c)&&c!==cur&&c.length===1).sort(()=>Math.random()-.5);
+  const L=[cur], max=Math.min(innerWidth*0.84,360)-46-34; let w=0; const width=c=>+(/width="(\d+)"/.exec(letterIcon(c,H))||[0,40])[1];
+  w=width(cur); for(const c of others){ if(L.length>=5) break; const x=width(c)+9; if(w+x>max) continue; w+=x; L.push(c); }
+  L.sort(()=>Math.random()-.5);
+  const cols=['#fde68a','#a7f3d0','#fbcfe8','#bae6fd','#ddd6fe'], pad=U()*0.068, vh=ICON_Y? ICON_Y[1]-ICON_Y[0]+2*pad : 1;
+  const eyeY= ICON_Y? (-XH()*0.62-ICON_Y[0]+pad)/vh*H : H*0.45; // à hauteur du corps des lettres
+  $('tmNap').innerHTML='<span class="moon">🌙</span>'+[[8,12],[24,34],[45,10],[64,26]].map(([x,y],i)=>`<span class="star" style="left:${x}%;top:${y}px;animation-delay:${i*0.5}s">✦</span>`).join('')+
+    L.map((c,i)=>`<div class="nl" style="--d:${0.4+i*0.45}s;--r:${-(7+(i*5)%7)}deg;--c:${cols[i]}"><div class="nb">${letterIcon(c,H)}`+
+      `<svg class="eyes" style="top:${eyeY.toFixed(0)}px" viewBox="0 0 30 16" fill="none" stroke="#172c66" stroke-width="2.6" stroke-linecap="round"><ellipse cx="15" cy="8" rx="15" ry="8" fill="${cols[i]}" stroke="none"/><path d="M5 6q3.5 5 7 0M18 6q3.5 5 7 0"/></svg><span class="yw" style="top:${eyeY.toFixed(0)}px">🥱</span></div><span class="z">z</span></div>`).join('')+
+    `<div class="cover" style="--cd:${(1.2+L.length*0.45).toFixed(2)}s"></div>`;
+  if(!sound) return; // app rouverte déjà bloquée : pas de musique
+  const ac=fxAC(); if(ac) [784,659,523,587,494,392,440,349,262].forEach((f,i)=>fxTone(ac, ac.currentTime+0.3+i*0.42, f, 0.9, 0.1)); // petite berceuse qui descend
 }
 function tmTick(){
   if(tmPhase==='run'){
     const left=tmLeft();
-    if(left<=0){ tmLastAt=Date.now(); tmSetPhase('last'); tmDing(3); if(navigator.vibrate) navigator.vibrate([120,80,120]);
+    if(left<=0){ tmLastAt=Date.now(); tmLate=false; tmSetPhase('last'); tmDing(3); if(navigator.vibrate) navigator.vibrate([120,80,120]);
       tmSay(lastR? "⏰ C'est l'heure, on s'arrête là !" : "⏰ C'est l'heure ! Finis ta lettre.", true); }
     else if(left<=60000 && !TM.w1){ TM.w1=TM.w5=true; tmPersist(); tmSay('⏰ Encore 1 minute !'); tmDing(2); }
     else if(left<=300000 && !TM.w5){ TM.w5=true; tmPersist(); tmSay('⏰ Encore 5 minutes !'); tmDing(1); }
-  } else if(tmPhase==='last' && lastR && tmDoneAt && !popBusy && Date.now()-Math.max(tmDoneAt,tmLastAt,tmPopAt)>=TM_PAUSE) tmSetPhase('locked');
+  } else if(tmPhase==='last' && !lastR){
+    const t=Date.now()-tmLastAt;
+    if(t>=TM_MAX){ endStroke(); tmNap(true); tmSetPhase('locked'); }
+    else if(t>=TM_MAX-30000 && !tmLate){ tmLate=true; tmSay('⏰ Vite, valide ta lettre !', true); tmDing(2); }
+  } else if(tmPhase==='last' && tmDoneAt && !popBusy && Date.now()-Math.max(tmDoneAt,tmLastAt,tmPopAt)>=TM_PAUSE){ tmNap(true); tmSetPhase('locked'); }
   if(popBusy) tmPopAt=Date.now(); // on laisse finir les fenêtres (record, prénom…)
   tmUI();
 }
@@ -1619,7 +1657,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
 addEventListener('load', () => { let v = document.getElementById('aboutVersion');
   if (!v) { const box = document.querySelector('#parent .box'); if (!box) return; v = document.createElement('div');
     v.style.cssText = 'margin-top:12px;font-size:12px;color:#9a8f80;text-align:center'; box.appendChild(v); }
-  v.textContent = 'Version du ' + "21.12.2026 20:55" + (location.host ? ' · ' + location.host : ''); });
+  v.textContent = 'Version du ' + "21.12.2026 21:02" + (location.host ? ' · ' + location.host : ''); });
 </script>
 </body>
 </html>
