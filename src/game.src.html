@@ -212,6 +212,22 @@
   #fxBtn span{font-size:24px}
   #fxOk{margin-left:26px}
   #fxCfg{border-top:1px solid #eee;margin-top:12px;padding-top:4px}
+  /* ===== TIMER PARENTAL ===== */
+  #tmMsg{position:fixed;left:10px;right:10px;z-index:50;pointer-events:none;display:none;align-items:center;justify-content:center;text-align:center;padding:9px 12px;border-radius:16px;background:#fff8dc;border:3px solid #fcd34d;color:#7c5c00;font-weight:800;font-size:17px;line-height:1.2;box-shadow:0 3px 0 #f5d77a}
+  #tmMsg.show{display:flex;animation:up .3s ease-out}
+  #tmMsg.last{background:#ffe4ef;border-color:var(--accent);color:var(--ink);box-shadow:0 3px 0 #f3b6cd}
+  .tmoff{pointer-events:none;filter:grayscale(1);opacity:.4}
+  #tmLock{position:fixed;inset:0;z-index:27;display:none;align-items:center;justify-content:center;pointer-events:none}
+  #tmLock.show{display:flex}
+  #tmLock .box{background:#fff;border-radius:26px;padding:18px 20px;width:min(84vw,360px);text-align:center;box-shadow:0 8px 0 #cbd5e1;border:3px solid #e2e8f0}
+  #tmLock .e{font-size:64px;line-height:1.1} #tmLock h2{margin:6px 0 4px;font-size:24px} #tmLock .sub{font-size:17px;color:#5b5f8a}
+  #tmTime{font-size:44px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums;line-height:1.1}
+  #tmState{text-align:center;font-size:14px;color:#6b6b6b;margin-bottom:8px}
+  #tmCfg .row{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+  #tmCfg .row b{min-width:76px;text-align:center;font-size:18px}
+  #tmCfg #tmGo{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:800}
+  #tmCfg button.sel{border-color:#7c3aed;background:#efe7ff;font-weight:800}
+  #tmSum{float:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -247,6 +263,12 @@
 <div id="parent"><div class="box">
   <div class="tabs2" id="cfgTabs"><button class="sel" data-pane="paneCfg">⚙︎ Réglages</button><button data-pane="paneAbout">ℹ️ À propos</button><span style="flex:1"></span><button id="closeParent" aria-label="Fermer">✕</button></div>
   <div class="pane" id="paneCfg">
+    <details class="cfg" id="tmCfg"><summary>⏰ Timer <span id="tmSum"></span></summary>
+      <div id="tmTime"></div><div id="tmState"></div>
+      <div class="row"><button id="tmLess" aria-label="Une minute de moins">−</button><b id="tmMin"></b><button id="tmMore" aria-label="Une minute de plus">+</button></div>
+      <div class="row" id="tmPre"></div>
+      <div class="row"><button id="tmGo"></button><button id="tmAdd">+5 min</button><button id="tmStop"></button></div>
+    </details>
     <details class="cfg"><summary>💾 Sauvegarde</summary>
       <div style="font-size:13px;color:#6b6b6b;margin:0 0 6px">Progression, records, pièces et réglages dans un fichier, pour changer de téléphone ou d'adresse.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="backupOut">📤 Exporter</button><button id="backupInBtn">📥 Charger une sauvegarde</button></div>
@@ -313,6 +335,8 @@
     <span><i style="background:#fee2e2;border-color:#ef4444"></i>90 et plus</span>
   </div>
 </div>
+<div id="tmMsg" role="status"></div>
+<div id="tmLock"><div class="box"><div class="e">⏰</div><h2>Le temps de jeu est fini !</h2><div class="sub">Bravo pour tes belles lettres.<br>À bientôt !</div></div></div>
 <div id="toast"></div>
 <div id="tiredFx"><div class="box">
   <div style="position:relative;display:inline-block"><span class="face">🥱</span><span class="lt2" id="tfLetter"></span>
@@ -835,6 +859,7 @@ $('okBtn').onclick=()=>{
   const R=scoreAttempt(cur, kid, curLv);
   if(R.empty){ wiggle($('okBtn')); return; }
   R.mults=attemptMults(cur, curLv);   // ×niveau, ✨, 🥱 : figés au moment de valider
+  tmDoneAt=null; if(tmPhase==='last') tmSay("⏰ C'est l'heure, on s'arrête là !", true);
   lastR=R; $('app').classList.add('res');
   render();            // la scène rapetisse : on recadre, puis le diagnostic est redessiné
   showResult(R);
@@ -891,6 +916,7 @@ function showResult(R, quick){
     showResProg(cur, R.L||1, ev.won);
     checkRecord(cur, R.L||1, R.total);
     ev.events.forEach(e=>queuePop(()=> e.type==='tired'? showTired(e.c) : showUnlock(e)));
+    tmDoneAt=Date.now();
   }
 }
 function fmtX(x){ return String(x).replace('.',','); }
@@ -922,7 +948,7 @@ function holdToOpen(btn, open, ms=2000){
   ['pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,stop));
   btn.addEventListener('contextmenu',e=>e.preventDefault());
 }
-holdToOpen($('gearBtn'), ()=>{ buildTune(); $('parent').classList.add('show'); });
+holdToOpen($('gearBtn'), ()=>{ buildTune(); if(tmPhase!=='off') $('tmCfg').open=true; $('parent').classList.add('show'); });
 $('closeParent').onclick=()=>{ $('parent').classList.remove('show'); render(); };
 // Un seul panneau de réglages, deux onglets : Général (ici) et 🎨 Style et score (tiroir latéral, pour voir la lettre changer en direct)
 function cfgTab(id){ document.querySelectorAll('#cfgTabs [data-pane]').forEach(b=>b.classList.toggle('sel', b.dataset.pane===id));
@@ -1173,7 +1199,7 @@ function nextLetter(){
   const o=order().filter(isOpen); return o[(o.indexOf(cur)+1)%o.length];
 }
 function selectLetter(c, L){
-  if(!isOpen(c)) return;
+  if(!isOpen(c) || tmPhase==='last' || tmPhase==='locked') return; // timer écoulé : plus de nouvelle lettre
   cur=c; curLv= L && L<=maxLv(c)? L : maxLv(c); PROG.cur=c; progPersist(); resetTry();
   renderStatus(isTired(c)? 'tired' : PROG.bonus.includes(c)? 'bonus' : null);
 }
@@ -1237,6 +1263,7 @@ function showResProg(c,L,won){
 }
 // --- fenêtres en file (record, nouvelle lettre, nouveau niveau)
 let popQ=[], popBusy=false;
+let tmPhase='off', tmDoneAt=null; // timer parental (bloc plus bas) : phase, et moment où le résultat a fini de s'afficher
 function queuePop(fn){ popQ.push(fn); if(!popBusy) nextPop(); }
 function nextPop(){ const f=popQ.shift(); if(!f){ popBusy=false; return; } popBusy=true; f(); }
 function showUnlock(e){
@@ -1515,8 +1542,67 @@ function fxBtnUpd(){ const b=$('fxBtn'); if(!b) return; const f=FX_LIST.find(x=>
 })();
 // ======================= fin effets de trait =======================
 
+// ======================= TIMER PARENTAL =======================
+// Réglé dans ⚙︎. L'heure de fin est enregistrée : fermer ou recharger l'app n'arrête ni le timer ni le blocage.
+// Phases : off → run → last (temps écoulé, on finit la lettre affichée) → locked (seul ⚙︎ répond).
+const TM_KEY='liee-jeu-timer', TM_PAUSE=5000; // ms pour regarder le dernier résultat avant le blocage
+let TM={min:15, end:null, w5:false, w1:false}; try{ const t=JSON.parse(localStorage.getItem(TM_KEY)); if(t&&t.min>0) TM=Object.assign(TM,t); }catch(e){}
+let tmLastAt=0, tmPopAt=0, tmMsgT=null;
+function tmPersist(){ try{ localStorage.setItem(TM_KEY, JSON.stringify(TM)); }catch(e){} }
+function tmLeft(){ return TM.end? Math.max(0, TM.end-Date.now()) : 0; }
+function tmFmt(ms){ const s=Math.ceil(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function tmDing(n){ const ac=fxAC(); if(!ac) return; for(let i=0;i<n;i++) fxTone(ac, ac.currentTime+0.02+i*0.28, i%2? 660 : 880, 0.5, 0.14); }
+// bandeau posé sur la rangée des niveaux : ne prend pas le doigt et ne déplace pas le tableau
+function tmSay(t, last){ const m=$('tmMsg'); clearTimeout(tmMsgT); if(!t){ m.className=''; return; }
+  m.textContent=t; m.style.top=Math.max(4,$('levels').getBoundingClientRect().top-4)+'px'; m.className='show'+(last?' last':'');
+  if(!last) tmMsgT=setTimeout(()=>{ m.className=''; },7000); }
+function tmSetPhase(p){
+  tmPhase=p;
+  const fini=['letters','mapBtn','levels','demoBtn','clearBtn','againBtn','nextBtn'], tout=['coins','stage','okBtn','result'];
+  const off=(id,v)=>{ $(id).inert=v; $(id).classList.toggle('tmoff',v); };
+  fini.forEach(id=>off(id, p==='last'||p==='locked')); tout.forEach(id=>off(id, p==='locked'));
+  $('tmLock').classList.toggle('show', p==='locked');
+  if(p==='last'||p==='locked') $('map').classList.remove('show');
+  if(p!=='last') tmSay('');
+  if(p==='locked') stopDemo();
+  tmUI();
+}
+function tmTick(){
+  if(tmPhase==='run'){
+    const left=tmLeft();
+    if(left<=0){ tmLastAt=Date.now(); tmSetPhase('last'); tmDing(3); if(navigator.vibrate) navigator.vibrate([120,80,120]);
+      tmSay(lastR? "⏰ C'est l'heure, on s'arrête là !" : "⏰ C'est l'heure ! Finis ta lettre.", true); }
+    else if(left<=60000 && !TM.w1){ TM.w1=TM.w5=true; tmPersist(); tmSay('⏰ Encore 1 minute !'); tmDing(2); }
+    else if(left<=300000 && !TM.w5){ TM.w5=true; tmPersist(); tmSay('⏰ Encore 5 minutes !'); tmDing(1); }
+  } else if(tmPhase==='last' && lastR && tmDoneAt && !popBusy && Date.now()-Math.max(tmDoneAt,tmLastAt,tmPopAt)>=TM_PAUSE) tmSetPhase('locked');
+  if(popBusy) tmPopAt=Date.now(); // on laisse finir les fenêtres (record, prénom…)
+  tmUI();
+}
+function tmStart(ms){ TM.end=Date.now()+ms; TM.w5=ms<=300000; TM.w1=ms<=60000; tmPersist(); tmSetPhase('run'); }
+function tmSetMin(n){ TM.min=Math.max(1,Math.min(120,n)); tmPersist(); tmUI(); }
+function tmUI(){
+  const on=tmPhase==='run', over=tmPhase==='last'||tmPhase==='locked';
+  $('tmTime').textContent= tmPhase==='off'? tmFmt(TM.min*60000) : tmFmt(tmLeft());
+  $('tmSum').textContent= on? tmFmt(tmLeft()) : over? '🔒 0:00' : '';
+  $('tmState').textContent= on? 'Temps restant' : tmPhase==='last'? "Temps écoulé, l'enfant finit sa lettre" : over? 'Temps écoulé, le jeu est bloqué' : "Le timer n'est pas lancé";
+  $('tmMin').textContent=TM.min+' min';
+  $('tmGo').textContent= on? '↺ Relancer' : over? '▶︎ Relancer' : '▶︎ Lancer';
+  $('tmStop').textContent= over? '🔓 Débloquer' : '⏹ Arrêter';
+  $('tmStop').style.display=$('tmAdd').style.display= tmPhase==='off'? 'none' : '';
+  [...$('tmPre').children].forEach(b=>b.classList.toggle('sel', +b.dataset.m===TM.min));
+}
+[10,15,20,30].forEach(m=>{ const b=document.createElement('button'); b.textContent=m; b.dataset.m=m; b.onclick=()=>tmSetMin(m); $('tmPre').appendChild(b); });
+$('tmLess').onclick=()=>tmSetMin(TM.min-1); $('tmMore').onclick=()=>tmSetMin(TM.min+1);
+$('tmGo').onclick=()=>tmStart(TM.min*60000);
+$('tmAdd').onclick=()=>tmStart(tmLeft()+300000);
+$('tmStop').onclick=()=>{ TM.end=null; tmPersist(); tmSetPhase('off'); };
+setInterval(tmTick, 500);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') tmTick(); });
+// ======================= fin timer parental =======================
+
 initProgress();
 render();
+tmSetPhase(!TM.end? 'off' : tmLeft()>0? 'run' : 'locked'); // rouvert après la fin : bloqué tout de suite
 </script>
 </body>
 </html>
